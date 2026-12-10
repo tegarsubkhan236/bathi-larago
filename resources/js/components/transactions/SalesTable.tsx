@@ -25,7 +25,11 @@ export default function SalesTable({
                 <thead className="bg-work-mist">
                     <tr>
                         {['Transaksi', 'Outlet dan waktu', 'Status', 'Total pesanan', ''].map((heading) => (
-                            <th key={heading} scope="col" className="px-4 py-3">
+                            <th
+                                key={heading}
+                                scope="col"
+                                className={`px-4 py-3 ${heading === 'Total pesanan' ? 'text-right' : ''}`}
+                            >
                                 {heading || <span className="sr-only">Tindakan</span>}
                             </th>
                         ))}
@@ -44,8 +48,12 @@ export default function SalesTable({
                                 {sale.outlet}
                                 <span className="block text-work-muted">{sale.ordered}</span>
                             </td>
-                            <td className="px-4 py-3">{saleStatuses[sale.status] ?? sale.status}</td>
-                            <td className="px-4 py-3 font-semibold">{rupiah(sale.total)}</td>
+                            <td className="px-4 py-3">
+                                <span className="inline-block rounded-full bg-work-mist px-3 py-1 text-xs font-semibold whitespace-nowrap">
+                                    {saleStatuses[sale.status] ?? sale.status}
+                                </span>
+                            </td>
+                            <td className="px-4 py-3 text-right font-semibold tabular-nums">{rupiah(sale.total)}</td>
                             <td className="px-4 py-3">
                                 <Link
                                     href={saleUrl(businessId, sale.id)}
