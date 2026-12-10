@@ -78,14 +78,15 @@ export default function RecordForm({
     const [selectedOutlet, setSelectedOutlet] = useState(outletId > 0 ? outletId : Number(row?.outlet_id ?? 0));
     const [priceChannels, setPriceChannels] = useState<string[]>(channelChoices.map((entry) => entry.code));
     const choices = (categories ?? []).filter((category) => !selectedOutlet || category.outletId === selectedOutlet);
+    const pickable = (column: Column) =>
+        !column.reference || column.name === 'outlet_id' || (column.name === 'category_id' && categories);
     const columns = visibleColumns.filter(
         (column) => !column.auto && !(editMode && (column.primary || column.name === 'outlet_id')),
     );
+    const linked = columns.filter((column) => !pickable(column));
     const autoCode = !editMode && autoCodeTables.includes(table);
     const renderColumn = (column: Column) => {
-        const prefilled = !editMode && column.reference && column.name !== 'outlet_id' && prefill.get(column.name);
-        if (prefilled)
-            return <input key={column.name} type="hidden" name={`values[${column.name}]`} value={prefilled} />;
+        if (!pickable(column)) return null;
         if (!editMode && table === 'ms_variant_prices' && column.name === 'channel_code') {
             return (
                 <fieldset key={column.name} className="grid gap-1 text-sm sm:col-span-2 lg:col-span-3">
@@ -198,9 +199,6 @@ export default function RecordForm({
                         className={fieldClass}
                     />
                 )}
-                {column.reference && column.name !== 'outlet_id' && !(column.name === 'category_id' && categories) && (
-                    <small className="text-work-muted">ID dari {label(column.reference)}</small>
-                )}
             </label>
         );
     };
@@ -218,6 +216,13 @@ export default function RecordForm({
             >
                 <input type="hidden" name="business_id" value={businessId} />
                 <input type="hidden" name="kind" value={kind} />
+                {!editMode &&
+                    linked.map((column) => {
+                        const parent = prefill.get(column.name);
+                        return parent ? (
+                            <input key={column.name} type="hidden" name={`values[${column.name}]`} value={parent} />
+                        ) : null;
+                    })}
                 {outletId > 0 && <input type="hidden" name="outlet_id" value={outletId} />}
                 {columns.filter((column) => !advancedColumns.includes(column.name)).map(renderColumn)}
                 {columns.some((column) => advancedColumns.includes(column.name)) && (

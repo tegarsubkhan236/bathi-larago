@@ -31,6 +31,7 @@ type Master interface {
 	List(context.Context, string, []MasterColumn, int64, int64, string, string, int64) ([]map[string]any, error)
 	Find(context.Context, string, []MasterColumn, string) (map[string]any, error)
 	Parent(context.Context, string, int64) ([]map[string]any, error)
+	Labels(context.Context, string, []int64) (map[int64]string, error)
 	Children(context.Context, string, string, int64, int64, int64) ([]map[string]any, error)
 	OutletContains(context.Context, string, int64, int64) (bool, error)
 	CategoryName(context.Context, int64) (string, error)
@@ -107,15 +108,10 @@ func (MasterDB) List(ctx context.Context, table string, cols []MasterColumn, bus
 	}
 	if search != "" {
 		searchParts := []string{}
-		searchID, numericSearch := strconv.ParseInt(search, 10, 64)
 		for _, col := range cols {
 			if col.Type == "varchar" || col.Type == "char" || col.Type == "text" {
 				searchParts = append(searchParts, "`"+col.Name+"` LIKE ?")
 				args = append(args, "%"+search+"%")
-			}
-			if col.Primary && numericSearch == nil {
-				searchParts = append(searchParts, "`"+col.Name+"`=?")
-				args = append(args, searchID)
 			}
 		}
 		if len(searchParts) > 0 {
@@ -241,6 +237,35 @@ func (MasterDB) OutletBusiness(ctx context.Context, id int64) (int64, error) {
 }
 func (MasterDB) Parent(ctx context.Context, table string, id int64) ([]map[string]any, error) {
 	return scan(ctx, "SELECT * FROM `"+table+"` WHERE id=? LIMIT 1", id)
+}
+
+// labelTables are the referenced tables whose rows have a human-readable name column.
+var labelTables = map[string]bool{
+	"ms_outlets": true, "ms_categories": true, "ms_items": true, "ms_item_variants": true,
+	"ms_suppliers": true, "ms_stock_items": true, "ms_stock_locations": true, "ms_cash_registers": true,
+}
+
+// Labels maps record ids of a referenced table to the names shown instead of raw ids.
+func (MasterDB) Labels(ctx context.Context, table string, ids []int64) (map[int64]string, error) {
+	labels := map[int64]string{}
+	if !labelTables[table] || len(ids) == 0 {
+		return labels, nil
+	}
+	marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	rows, err := scan(ctx, "SELECT id, name FROM `"+table+"` WHERE id IN ("+marks+")", args...)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		if id, err := strconv.ParseInt(fmt.Sprint(row["id"]), 10, 64); err == nil {
+			labels[id] = fmt.Sprint(row["name"])
+		}
+	}
+	return labels, nil
 }
 func (MasterDB) CategoryName(ctx context.Context, id int64) (string, error) {
 	rows, err := scan(ctx, "SELECT name FROM ms_categories WHERE id=?", id)

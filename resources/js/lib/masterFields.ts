@@ -1,5 +1,4 @@
 const fieldLabels: Record<string, string> = {
-    id: 'ID',
     code: 'Kode',
     sku: 'SKU',
     name: 'Nama',
@@ -12,13 +11,13 @@ const fieldLabels: Record<string, string> = {
     postal_code: 'Kode pos',
     base_unit_code: 'Kode satuan dasar',
     description: 'Deskripsi',
-    category_id: 'ID kategori',
-    division_id: 'ID divisi',
-    outlet_id: 'ID outlet',
-    variant_id: 'ID varian',
-    supplier_id: 'ID pemasok',
-    item_id: 'ID produk',
-    stock_item_id: 'ID barang stok',
+    category_id: 'Kategori',
+    division_id: 'Divisi',
+    outlet_id: 'Outlet',
+    variant_id: 'Varian',
+    supplier_id: 'Pemasok',
+    item_id: 'Produk',
+    stock_item_id: 'Barang stok',
     address: 'Alamat',
     phone: 'Telepon',
     email: 'Email',
@@ -30,7 +29,7 @@ const fieldLabels: Record<string, string> = {
     track_stock: 'Pantau stok',
     sales_unit_code: 'Satuan jual',
     stock_alert_qty: 'Peringatan stok',
-    external_variant_id: 'ID varian eksternal',
+    external_variant_id: 'Kode varian eksternal',
     min_choices: 'Pilihan minimum',
     max_choices: 'Pilihan maksimum',
     price_delta: 'Tambahan harga',
@@ -63,5 +62,14 @@ export function masterFieldDisplay(name: string, value: unknown): string {
     return masterFieldValue(value);
 }
 
+// Foreign keys show the referenced record's name (added by the server as "<column>_label"), never the raw id.
+export function masterCellValue(row: Record<string, unknown>, name: string): string {
+    if (name.endsWith('_id') && name !== 'external_variant_id') return masterFieldValue(row[`${name}_label`]);
+    return masterFieldDisplay(name, row[name]);
+}
+
 export const isTechnicalField = (name: string) =>
-    name === 'id' || name === '_children' || (name.endsWith('_id') && name !== 'external_variant_id');
+    name === 'id' ||
+    name === '_children' ||
+    name.endsWith('_label') ||
+    (name.endsWith('_id') && name !== 'external_variant_id');
