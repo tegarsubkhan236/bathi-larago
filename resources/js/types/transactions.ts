@@ -1,0 +1,43 @@
+export type Register = { id: number; name: string; shiftId: number | null };
+
+export type CheckoutOption = {
+    id: number | null;
+    variantId: number;
+    groupId: number;
+    groupName: string;
+    min: number;
+    max: number;
+    name: string;
+    amount: string;
+};
+
+export type ReceiptLine = StockChoice & {
+    remaining: string;
+    documentId?: number;
+};
+
+export type ReturnTask = {
+    id: number;
+    name: string;
+    status: string;
+    reasonCode: string;
+};
+
+export type StockChoice = {
+    id: number;
+    name: string;
+    outletId?: number;
+    code?: string;
+    category?: string;
+    barcode?: string | null;
+};
+
+export type CheckoutProduct = StockChoice & {
+    outletId: number;
+    channel: string;
+    amount: string;
+    barcode: string | null;
+    tiers: PriceTier[];
+};
+
+export type PriceTier = { minQuantity: string; amount: string };

@@ -1,0 +1,13 @@
+.idea
+/app
+/node_modules
+/.vite
+/public/build
+/public/hot
+/dist/
+/.cache/
+/bootstrap/ssr
+.env
+/storage/framework/air
+/storage/framework/air-queue
+app.exe
