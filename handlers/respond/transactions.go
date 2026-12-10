@@ -1,4 +1,4 @@
-package transactions
+package respond
 
 import (
 	"fmt"
@@ -9,7 +9,7 @@ import (
 	"app/services"
 )
 
-func redirect(r *web.Request, notice services.TransactionNotice) *web.Response {
+func Transaction(r *web.Request, notice services.TransactionNotice) *web.Response {
 	if notice.Message != "" {
 		inertia.Flash(r, notice.Key, notice.Message)
 	}
