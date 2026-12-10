@@ -13,6 +13,14 @@ import (
 
 var ErrCheckoutUnavailable = errors.New("checkout price, shift, stock or payment unavailable")
 
+// ErrNoSalesLocation means the register's outlet has no active default sales location.
+var ErrNoSalesLocation = errors.New("outlet has no default sales location")
+
+// StockShortError names the stock item that the default sales location cannot cover.
+type StockShortError struct{ Location, Item string }
+
+func (e StockShortError) Error() string { return "not enough " + e.Item + " at " + e.Location }
+
 type CheckoutProduct struct {
 	ID       int64   `json:"id"`
 	OutletID int64   `db:"outlet_id" json:"outletId"`
@@ -82,13 +90,14 @@ func (c Checkout) Post(ctx context.Context) error {
 		if len(shifts) != 1 {
 			return ErrCheckoutUnavailable
 		}
-		locations, err := db.Select[int64](ctx, "SELECT id FROM ms_stock_locations WHERE id=? AND outlet_id=? AND division_id=? AND active=1 AND kind<>'QUARANTINE' FOR UPDATE", c.Location, c.Outlet, c.Division)
+		locations, err := db.Select[int64](ctx, "SELECT id FROM ms_stock_locations WHERE outlet_id=? AND division_id=? AND is_sales_default=1 AND active=1 AND kind<>'QUARANTINE' FOR UPDATE", c.Outlet, c.Division)
 		if err != nil {
 			return err
 		}
 		if len(locations) != 1 {
-			return ErrCheckoutUnavailable
+			return ErrNoSalesLocation
 		}
+		c.Location = locations[0]
 		result, err := db.Exec(ctx, `INSERT INTO tr_sales_orders(outlet_id,division_id,cashier_id,order_code,invoice_number,channel_code,ordered_at,status,created_shift_id)
    VALUES (?,?,?,?,?,?,CURRENT_TIMESTAMP(6),'COMPLETED',?)`, c.Outlet, c.Division, c.User, c.Code, c.Code, c.Channel, c.Shift)
 		if err != nil {
@@ -222,15 +231,25 @@ const lineStockNeeds = `SELECT x.stock_item_id, ROUND(SUM(x.qty)*CAST(? AS DECIM
 
 func (c Checkout) consumeStock(ctx context.Context, line int64, item CheckoutLine, trackStock bool) error {
 	args := []any{item.Quantity, trackStock, item.Variant, line}
-	short, err := db.Select[int64](ctx, `SELECT COUNT(*) FROM (`+lineStockNeeds+`) r
+	type need struct {
+		Item     string
+		Location string
+		Invalid  bool
+	}
+	needs, err := db.Select[need](ctx, `SELECT i.name AS item, x.name AS location, r.needed<=0 OR r.needed>999999999999.999999 AS invalid
+   FROM (`+lineStockNeeds+`) r JOIN ms_stock_items i ON i.id=r.stock_item_id JOIN ms_stock_locations x ON x.id=?
    WHERE r.needed<=0 OR r.needed>999999999999.999999
-   OR COALESCE((SELECT SUM(m.quantity_delta) FROM tr_stock_movements m WHERE m.stock_item_id=r.stock_item_id AND m.location_id=?),0)<r.needed`,
+   OR COALESCE((SELECT SUM(m.quantity_delta) FROM tr_stock_movements m WHERE m.stock_item_id=r.stock_item_id AND m.location_id=x.id),0)<r.needed
+   ORDER BY invalid DESC, i.name LIMIT 1`,
 		append(args, c.Location)...)
 	if err != nil {
 		return err
 	}
-	if short[0] != 0 {
-		return ErrCheckoutUnavailable
+	if len(needs) != 0 {
+		if needs[0].Invalid {
+			return ErrCheckoutUnavailable
+		}
+		return StockShortError{Location: needs[0].Location, Item: needs[0].Item}
 	}
 	_, err = db.Exec(ctx, `INSERT INTO tr_stock_movements(outlet_id,location_id,stock_item_id,occurred_at,source_type,source_line_id,quantity_delta)
    SELECT ?,?,r.stock_item_id,CURRENT_TIMESTAMP(6),'SALE',?,-r.needed FROM (`+lineStockNeeds+`) r`,

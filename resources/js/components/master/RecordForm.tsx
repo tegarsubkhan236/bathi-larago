@@ -159,6 +159,15 @@ export default function RecordForm({
                         <option value="1">{column.name === 'track_stock' ? 'Dipantau' : 'Aktif'}</option>
                         <option value="0">{column.name === 'track_stock' ? 'Tidak dipantau' : 'Nonaktif'}</option>
                     </select>
+                ) : column.name === 'is_sales_default' ? (
+                    <select
+                        name="values[is_sales_default]"
+                        defaultValue={['1', 'true'].includes(inputValue(row?.is_sales_default, column)) ? '1' : '0'}
+                        className={fieldClass}
+                    >
+                        <option value="0">Tidak</option>
+                        <option value="1">Ya, kasir menjual dari lokasi ini</option>
+                    </select>
                 ) : column.name === 'channel_code' ? (
                     <select
                         name="values[channel_code]"

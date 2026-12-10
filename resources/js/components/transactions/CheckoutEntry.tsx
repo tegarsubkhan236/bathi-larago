@@ -1,41 +1,29 @@
-import { transactionFieldClass } from '../../lib/transactionStyles';
 import TransactionFeedback from './TransactionFeedback';
-import type { Register, StockChoice, CheckoutProduct, CheckoutOption } from '../../types/transactions';
+import type { Register, CheckoutProduct, CheckoutOption } from '../../types/transactions';
 import { nextQuantity } from '../../lib/quantity';
 import { unitPrice } from '../../lib/pricing';
+import { rupiah, saleChannels } from '../../lib/sales';
+import { useRememberedChoice } from '../../hooks/useRememberedChoice';
 import { ProductCards } from './ProductCards';
-import { QuantityControl } from './QuantityControl';
+import { ChoiceButtons } from './ChoiceButtons';
+import { CheckoutCartLine, type CartLine } from './CheckoutCartLine';
+import { CheckoutPayment } from './CheckoutPayment';
 import { Form, Link } from '@inertiajs/react';
 import { useState } from 'react';
 
-type CartLine = {
-    id: number;
-    variant: number;
-    quantity: string;
-    optionIds: number[];
-};
 type Props = {
     division: number;
     retail: boolean;
     canManageShift: boolean;
+    canManageLocations: boolean;
     code: string;
-    registers: (Register & { outletId: number })[];
+    registers: Register[];
     products: CheckoutProduct[];
-    locations: StockChoice[];
     options: CheckoutOption[];
 };
-const channels: Record<string, string> = {
-    WALK_IN: 'Pembelian langsung',
-    DINE_IN: 'Makan di tempat',
-    TAKEAWAY: 'Bawa pulang',
-    DELIVERY: 'Pengantaran',
-};
-const rupiah = new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 2,
-    minimumFractionDigits: 0,
-});
+const channelOrder = ['DINE_IN', 'TAKEAWAY', 'DELIVERY', 'WALK_IN'];
+const channelLabels: Record<string, string> = { ...saleChannels, DELIVERY: 'Ojol / pengantaran' };
+const linkClass = 'font-semibold text-work-forest underline';
 
 export default function CheckoutEntry({
     division,
@@ -43,22 +31,30 @@ export default function CheckoutEntry({
     code,
     registers,
     products,
-    locations,
     options,
     canManageShift,
+    canManageLocations,
 }: Props) {
-    const [registerId, setRegister] = useState('');
-    const [channel, setChannel] = useState('');
+    const [rememberedRegister, rememberRegister] = useRememberedChoice(`bathi:kasir:${division}:register`);
+    const [rememberedChannel, rememberChannel] = useRememberedChoice(`bathi:kasir:${division}:channel`);
     const [lines, setLines] = useState<CartLine[]>([]);
-    const [method, setMethod] = useState('CASH');
+    const [paying, setPaying] = useState(false);
     const [formVersion, setFormVersion] = useState(0);
     const active = registers.filter((entry) => entry.shiftId != null);
-    const register = active.find((entry) => String(entry.id) === registerId);
+    const mine = active.filter((entry) => entry.mine);
+    const register =
+        active.find((entry) => String(entry.id) === rememberedRegister) ??
+        (mine.length === 1 ? mine[0] : undefined) ??
+        (active.length === 1 ? active[0] : undefined);
     const outletProducts = products.filter((entry) => entry.outletId === register?.outletId);
+    const channels = channelOrder.filter((entry) => outletProducts.some((product) => product.channel === entry));
+    const channel = channels.includes(rememberedChannel) ? rememberedChannel : (channels[0] ?? '');
     const offered = outletProducts.filter((entry) => entry.channel === channel);
+    const ready = Boolean(register?.salesLocation) && offered.length > 0;
+
     const update = (id: number, values: Partial<CartLine>) =>
         setLines((previous) => previous.map((line) => (line.id === id ? { ...line, ...values } : line)));
-    const resetProducts = () => setLines([]);
+    const remove = (id: number) => setLines((previous) => previous.filter((line) => line.id !== id));
     const addProduct = (variant: number, separate = false) => {
         setLines((previous) => {
             const existing = previous.findLast((line) => line.variant === variant);
@@ -68,17 +64,21 @@ export default function CheckoutEntry({
                 );
             }
             if (previous.length >= 100) return previous;
-            return [
-                ...previous,
-                {
-                    id: Math.max(0, ...previous.map((line) => line.id)) + 1,
-                    variant,
-                    quantity: '1',
-                    optionIds: [],
-                },
-            ];
+            const id = Math.max(0, ...previous.map((line) => line.id)) + 1;
+            return [...previous, { id, variant, quantity: '1', optionIds: [] }];
         });
     };
+    const chooseRegister = (value: string) => {
+        rememberRegister(value);
+        setLines([]);
+        setPaying(false);
+    };
+    const chooseChannel = (value: string) => {
+        rememberChannel(value);
+        const available = new Set(outletProducts.filter((entry) => entry.channel === value).map((entry) => entry.id));
+        setLines((previous) => previous.filter((line) => available.has(line.variant)));
+    };
+
     const quantities = new Map<number, string>();
     for (const line of lines) {
         quantities.set(line.variant, nextQuantity(quantities.get(line.variant) ?? '0', Number(line.quantity)));
@@ -94,137 +94,129 @@ export default function CheckoutEntry({
         const unit = product ? unitPrice(product, Number(line.quantity)) : 0;
         return sum + Math.round((unit + extra) * Number(line.quantity) * 100) / 100;
     }, 0);
+    const showPayment = paying && lines.length > 0;
+
     return (
-        <section className="space-y-3 rounded-xl border border-work-line bg-work-paper p-5">
-            <h2 className="font-semibold">Penjualan baru</h2>
+        <section className="space-y-4 rounded-xl border border-work-line bg-work-paper p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h2 className="font-semibold">Penjualan baru</h2>
+                {register && (
+                    <p className="text-sm text-work-muted">
+                        {register.name}
+                        {register.salesLocation && <> · stok diambil dari {register.salesLocation}</>}
+                    </p>
+                )}
+            </div>
             <TransactionFeedback operation="checkout" />
             {!active.length ? (
                 <p className="text-sm text-work-muted">
-                    Tidak ada shift kasir aktif di divisi ini.{' '}
-                    {canManageShift && (
-                        <Link
-                            href={`/transactions?business_id=${division}&module=shifts`}
-                            className="font-semibold text-work-forest underline"
-                        >
-                            Buka shift kasir
+                    Belum ada shift kasir yang dibuka di divisi ini. Buka shift dulu untuk mulai berjualan.{' '}
+                    {canManageShift ? (
+                        <Link href={`/transactions?business_id=${division}&module=shifts`} className={linkClass}>
+                            Buka shift
                         </Link>
+                    ) : (
+                        'Minta supervisor membuka shift untukmu.'
                     )}
                 </p>
             ) : (
-                <Form
-                    key={formVersion}
-                    action="/transactions/checkouts"
-                    method="post"
-                    className="grid gap-3 sm:grid-cols-2"
-                    onSuccess={(page) => {
-                        if (page.flash.checkoutSuccess) {
-                            setLines([]);
-                            setFormVersion((version) => version + 1);
-                        }
-                    }}
-                >
-                    {({ processing }) => (
-                        <>
-                            <input name="business_id" type="hidden" value={division} />
-                            <input name="code" type="hidden" value={code} />
-                            <input name="shift_id" type="hidden" value={register?.shiftId ?? 0} />
-                            <input
-                                name="items"
-                                type="hidden"
-                                value={JSON.stringify(
-                                    lines.map(({ variant, quantity, optionIds }) => ({
-                                        variant,
-                                        quantity,
-                                        optionIds,
-                                    })),
-                                )}
+                <>
+                    {active.length > 1 && (
+                        <div className="space-y-2">
+                            <p className="text-sm">
+                                {register
+                                    ? 'Mesin kas'
+                                    : 'Ada beberapa shift yang terbuka. Pilih mesin kas yang kamu pakai.'}
+                            </p>
+                            <ChoiceButtons
+                                label="Mesin kas"
+                                choices={active.map((entry) => ({ value: String(entry.id), label: entry.name }))}
+                                value={register ? String(register.id) : ''}
+                                onChange={chooseRegister}
                             />
-                            <label className="grid gap-1 text-sm">
-                                Mesin kas
-                                <select
-                                    name="register_id"
-                                    required
-                                    className={transactionFieldClass}
-                                    value={registerId}
-                                    onChange={(event) => {
-                                        setRegister(event.target.value);
-                                        const outlet = active.find(
-                                            (entry) => String(entry.id) === event.target.value,
-                                        )?.outletId;
-                                        setChannel(
-                                            retail &&
-                                                products.some(
-                                                    (entry) => entry.outletId === outlet && entry.channel === 'WALK_IN',
-                                                )
-                                                ? 'WALK_IN'
-                                                : '',
-                                        );
-                                        resetProducts();
-                                    }}
-                                >
-                                    <option value="">Pilih mesin kas</option>
-                                    {active.map((entry) => (
-                                        <option key={entry.id} value={entry.id}>
-                                            {entry.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                            <label className="grid gap-1 text-sm">
-                                Cara pembelian
-                                <select
-                                    name="channel"
-                                    disabled={!register || outletProducts.length === 0}
-                                    required
-                                    className={transactionFieldClass}
-                                    value={channel}
-                                    onChange={(event) => {
-                                        setChannel(event.target.value);
-                                        resetProducts();
-                                    }}
-                                >
-                                    <option value="">Pilih cara pembelian</option>
-                                    {[...new Set(outletProducts.map((entry) => entry.channel))].map((entry) => (
-                                        <option key={entry} value={entry}>
-                                            {channels[entry] ?? entry}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                            <label className="grid gap-1 text-sm sm:col-span-2">
-                                Lokasi stok
-                                <select
-                                    key={register?.outletId}
-                                    name="location_id"
-                                    disabled={!register}
-                                    required
-                                    defaultValue=""
-                                    className={transactionFieldClass}
-                                >
-                                    <option value="">Pilih lokasi di outlet mesin kas</option>
-                                    {locations
-                                        .filter((location) => location.outletId === register?.outletId)
-                                        .map((location) => (
-                                            <option key={location.id} value={location.id}>
-                                                {location.name}
-                                            </option>
-                                        ))}
-                                </select>
-                            </label>
-                            <div className="space-y-3 sm:col-span-2">
-                                {!register || !channel ? (
-                                    <p className="text-sm text-work-muted">
-                                        {register && !outletProducts.length
-                                            ? 'Belum ada produk dengan harga jual untuk outlet ini.'
-                                            : 'Pilih mesin kas dan cara pembelian untuk menampilkan produk.'}
-                                    </p>
-                                ) : (
+                        </div>
+                    )}
+                    {register && !register.salesLocation && (
+                        <p
+                            role="alert"
+                            className="rounded-lg border border-work-error-line bg-work-error-bg p-3 text-sm"
+                        >
+                            Outlet ini belum punya lokasi stok default penjualan, jadi produk belum bisa dijual.{' '}
+                            {canManageLocations ? (
+                                <>
+                                    Atur di{' '}
+                                    <Link
+                                        href={`/master/ms_stock_locations?business_id=${division}`}
+                                        className={linkClass}
+                                    >
+                                        Data master &gt; Lokasi stok
+                                    </Link>{' '}
+                                    dengan memilih &quot;Ya&quot; pada Default penjualan.
+                                </>
+                            ) : (
+                                'Minta admin outlet mengaturnya di Data master > Lokasi stok.'
+                            )}
+                        </p>
+                    )}
+                    {register?.salesLocation && !outletProducts.length && (
+                        <p className="text-sm text-work-muted">
+                            Belum ada produk dengan harga jual untuk outlet ini. Tambahkan harga di Data master &gt;
+                            Produk.
+                        </p>
+                    )}
+                    {register?.salesLocation && channels.length > 1 && (
+                        <ChoiceButtons
+                            label="Cara pembelian"
+                            large
+                            choices={channels.map((entry) => ({ value: entry, label: channelLabels[entry] ?? entry }))}
+                            value={channel}
+                            onChange={chooseChannel}
+                        />
+                    )}
+                    {ready && register && (
+                        <Form
+                            key={formVersion}
+                            action="/transactions/checkouts"
+                            method="post"
+                            className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]"
+                            onSubmitCapture={(event) => {
+                                if (showPayment) return;
+                                event.preventDefault();
+                                event.stopPropagation();
+                                if (lines.length) setPaying(true);
+                            }}
+                            onSuccess={(page) => {
+                                if (page.flash.checkoutSuccess) {
+                                    setLines([]);
+                                    setPaying(false);
+                                    setFormVersion((version) => version + 1);
+                                }
+                            }}
+                        >
+                            {({ processing }) => (
+                                <>
+                                    <input name="business_id" type="hidden" value={division} />
+                                    <input name="code" type="hidden" value={code} />
+                                    <input name="register_id" type="hidden" value={register.id} />
+                                    <input name="shift_id" type="hidden" value={register.shiftId ?? 0} />
+                                    <input name="channel" type="hidden" value={channel} />
+                                    <input
+                                        name="items"
+                                        type="hidden"
+                                        value={JSON.stringify(
+                                            lines.map(({ variant, quantity, optionIds }) => ({
+                                                variant,
+                                                quantity,
+                                                optionIds,
+                                            })),
+                                        )}
+                                    />
                                     <ProductCards
-                                        key={`${registerId}:${channel}`}
+                                        key={`${register.id}:${channel}`}
                                         items={offered.map((product) => ({
                                             ...product,
                                             detail:
-                                                rupiah.format(Number(product.amount)) +
+                                                rupiah(product.amount) +
                                                 (product.tiers.length ? ' · ada harga grosir' : ''),
                                         }))}
                                         label="Produk"
@@ -234,155 +226,53 @@ export default function CheckoutEntry({
                                         processing={processing}
                                         disabled={(id) => lines.length >= 100 && !quantities.has(id)}
                                     />
-                                )}
-                                <h3 className="font-semibold">Keranjang penjualan</h3>
-                                {lines.length === 0 && (
-                                    <p className="text-sm text-work-muted">Pilih kartu produk untuk memulai.</p>
-                                )}
-                                {lines.map((line) => {
-                                    const product = offered.find((entry) => entry.id === line.variant);
-                                    if (!product) return null;
-                                    const choices = options.filter((option) => option.variantId === line.variant);
-                                    const groups = choices.filter(
-                                        (option, index) =>
-                                            choices.findIndex((entry) => entry.groupId === option.groupId) === index,
-                                    );
-                                    return (
-                                        <div
-                                            key={line.id}
-                                            className="grid gap-3 rounded-lg border border-work-line p-3 sm:grid-cols-2"
-                                        >
-                                            <div className="self-center">
-                                                <p className="text-sm font-semibold">{product.name}</p>
-                                                <p className="text-sm text-work-muted">
-                                                    {rupiah.format(unitPrice(product, Number(line.quantity)))} per
-                                                    satuan
-                                                </p>
-                                            </div>
-                                            <QuantityControl
-                                                name={product.name}
-                                                quantity={line.quantity}
-                                                step="0.0001"
-                                                onChange={(quantity) => update(line.id, { quantity })}
-                                                onRemove={() =>
-                                                    setLines((previous) =>
-                                                        previous.filter((entry) => entry.id !== line.id),
-                                                    )
-                                                }
+                                    <aside aria-label="Keranjang penjualan" className="space-y-3 lg:sticky lg:top-4">
+                                        <h3 className="font-semibold">Keranjang</h3>
+                                        {lines.length === 0 && (
+                                            <p className="text-sm text-work-muted">Pilih kartu produk untuk memulai.</p>
+                                        )}
+                                        {lines.map((line) => {
+                                            const product = offered.find((entry) => entry.id === line.variant);
+                                            if (!product) return null;
+                                            return (
+                                                <CheckoutCartLine
+                                                    key={line.id}
+                                                    line={line}
+                                                    product={product}
+                                                    options={options.filter(
+                                                        (option) => option.variantId === line.variant,
+                                                    )}
+                                                    canAddMore={lines.length < 100}
+                                                    onChange={(values) => update(line.id, values)}
+                                                    onRemove={() => remove(line.id)}
+                                                    onAddSeparate={() => addProduct(line.variant, true)}
+                                                />
+                                            );
+                                        })}
+                                        {showPayment ? (
+                                            <CheckoutPayment
+                                                key={total}
+                                                total={total}
+                                                processing={processing}
+                                                onBack={() => setPaying(false)}
                                             />
-                                            {groups.map((group) => {
-                                                const entries = choices.filter(
-                                                    (option) => option.groupId === group.groupId && option.id != null,
-                                                );
-                                                const count = entries.filter(
-                                                    (option) => option.id != null && line.optionIds.includes(option.id),
-                                                ).length;
-                                                return (
-                                                    <fieldset key={group.groupId} className="space-y-2 sm:col-span-2">
-                                                        <legend className="text-sm font-semibold">
-                                                            {group.groupName} · pilih {group.min}–{group.max}
-                                                        </legend>
-                                                        {entries.map((entry) => {
-                                                            const id = entry.id!;
-                                                            const selected = line.optionIds.includes(id);
-                                                            return (
-                                                                <label key={id} className="flex gap-2 text-sm">
-                                                                    <input
-                                                                        type="checkbox"
-                                                                        checked={selected}
-                                                                        disabled={!selected && count >= group.max}
-                                                                        onChange={() =>
-                                                                            update(line.id, {
-                                                                                optionIds: selected
-                                                                                    ? line.optionIds.filter(
-                                                                                          (value) => value !== id,
-                                                                                      )
-                                                                                    : [...line.optionIds, id],
-                                                                            })
-                                                                        }
-                                                                    />
-                                                                    {entry.name} · {rupiah.format(Number(entry.amount))}
-                                                                </label>
-                                                            );
-                                                        })}
-                                                    </fieldset>
-                                                );
-                                            })}
-                                            <div className="flex flex-wrap gap-3 sm:col-span-2">
-                                                <button
-                                                    type="button"
-                                                    className="text-sm text-work-error underline"
-                                                    aria-label={`Hapus ${product.name} dari keranjang`}
-                                                    onClick={() =>
-                                                        setLines((previous) =>
-                                                            previous.filter((entry) => entry.id !== line.id),
-                                                        )
-                                                    }
-                                                >
-                                                    Hapus
-                                                </button>
-                                                {groups.length > 0 && (
-                                                    <button
-                                                        type="button"
-                                                        disabled={lines.length >= 100}
-                                                        className="text-sm text-work-forest underline"
-                                                        onClick={() => addProduct(line.variant, true)}
-                                                    >
-                                                        Tambah dengan pilihan berbeda
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                            <label className="grid gap-1 text-sm">
-                                Metode pembayaran
-                                <select
-                                    name="method"
-                                    className={transactionFieldClass}
-                                    value={method}
-                                    onChange={(event) => setMethod(event.target.value)}
-                                >
-                                    <option value="CASH">Tunai</option>
-                                    <option value="QRIS">QRIS</option>
-                                </select>
-                            </label>
-                            {method === 'CASH' ? (
-                                <label className="grid gap-1 text-sm">
-                                    Uang diterima (Rp)
-                                    <input
-                                        name="tendered"
-                                        required
-                                        type="number"
-                                        min="0"
-                                        step="0.01"
-                                        className={transactionFieldClass}
-                                    />
-                                </label>
-                            ) : (
-                                <label className="grid gap-1 text-sm">
-                                    Referensi pembayaran QRIS yang diterima
-                                    <input
-                                        name="reference"
-                                        required
-                                        maxLength={120}
-                                        className={transactionFieldClass}
-                                    />
-                                </label>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                disabled={lines.length === 0}
+                                                onClick={() => setPaying(true)}
+                                                className="flex min-h-12 w-full items-center justify-between rounded-lg bg-work-accent px-4 font-semibold disabled:opacity-50"
+                                            >
+                                                <span>Bayar</span>
+                                                <span>{rupiah(String(total))}</span>
+                                            </button>
+                                        )}
+                                    </aside>
+                                </>
                             )}
-                            <p className="text-sm font-semibold sm:col-span-2">Total pesanan {rupiah.format(total)}</p>
-                            <div className="sm:col-span-2">
-                                <button
-                                    disabled={processing || lines.length === 0}
-                                    className="rounded-lg bg-work-accent px-4 py-2 text-sm font-semibold disabled:opacity-50"
-                                >
-                                    Simpan penjualan dan pembayaran
-                                </button>
-                            </div>
-                        </>
+                        </Form>
                     )}
-                </Form>
+                </>
             )}
         </section>
     );

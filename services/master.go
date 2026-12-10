@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -589,6 +590,14 @@ func (s *masterService) Save(ctx context.Context, user *models.User, table, key 
 	}
 	for k, v := range values {
 		proposed[k] = v
+	}
+	if table == "ms_stock_locations" && slices.Contains([]string{"1", "true"}, fmt.Sprint(proposed["is_sales_default"])) {
+		if proposed["kind"] == "QUARANTINE" {
+			return nil, ErrInvalid
+		}
+		if slices.Contains([]string{"0", "false"}, fmt.Sprint(proposed["active"])) {
+			values["is_sales_default"] = "0"
+		}
 	}
 	owner, err := s.rowOwner(ctx, table, proposed, 0)
 	if err != nil {

@@ -174,11 +174,10 @@ func (s *transactionService) Index(ctx context.Context, user *models.User, query
 		if err != nil {
 			return nil, err
 		}
-		products, err := s.store.CheckoutProducts(ctx, business.ID, outletIDs)
-		if err != nil {
-			return nil, err
+		for i := range registers {
+			registers[i].Mine = registers[i].OpenedBy != nil && *registers[i].OpenedBy == user.ID
 		}
-		locations, _, err := s.store.StockChoices(ctx, business.ID, outletIDs)
+		products, err := s.store.CheckoutProducts(ctx, business.ID, outletIDs)
 		if err != nil {
 			return nil, err
 		}
@@ -197,7 +196,7 @@ func (s *transactionService) Index(ctx context.Context, user *models.User, query
 		}
 		props["checkoutOptions"] = options
 		props["checkoutCode"] = documentNumber(ctx, "POS")
-		props["checkoutRegisters"], props["checkoutProducts"], props["checkoutLocations"] = registers, products, locations
+		props["checkoutRegisters"], props["checkoutProducts"] = registers, products
 	}
 	return props, nil
 }
