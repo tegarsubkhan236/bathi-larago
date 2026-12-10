@@ -94,3 +94,29 @@ func TestMenuFormIsOnlyForFoodAndBeverage(t *testing.T) {
 	}
 	client.ActingAs(&super).Get(fmt.Sprintf("/menus/create?business_id=%d", business.ID)).AssertNotFound()
 }
+
+func TestMenuCreatesNewIngredientsInTheSameSave(t *testing.T) {
+	client := tests.New(t)
+	super := testUser(t, client, models.SuperAdmin, true)
+	business, outlets := outletFixture(t, client, "MenuIngredients", 1)
+	outlet := outlets[0]
+	payload := map[string]any{
+		"business_id": business.ID, "outlet_id": outlet.ID, "name": "Latte",
+		"new_stock_items": []map[string]any{{"ref": -1, "name": "Susu UHT", "unit": "ml"}},
+		"variants": []map[string]any{
+			{"name": "Regular", "ingredients": []map[string]any{{"stockItemId": -1, "quantity": "120"}}},
+			{"name": "Large", "ingredients": []map[string]any{{"stockItemId": -1, "quantity": "180"}}},
+		},
+	}
+	client.ActingAs(&super).PostJSON("/menus", payload).AssertInertia("Master/Index").AssertProp("mode", "show")
+	client.AssertDatabaseHas("ms_stock_items", db.Values{"code": "SUSU-UHT", "base_unit_code": "ML", "outlet_id": outlet.ID})
+	components, err := db.SelectOne[int64](client.Context(), "SELECT COUNT(*) FROM ms_variant_components c JOIN ms_stock_items s ON s.id=c.stock_item_id WHERE s.code='SUSU-UHT'")
+	if err != nil || components != 2 {
+		t.Fatalf("components = %d, err = %v", components, err)
+	}
+
+	payload["name"] = "Mocha"
+	payload["new_stock_items"] = []map[string]any{}
+	client.ActingAs(&super).PostJSON("/menus", payload).AssertStatus(422)
+	client.AssertDatabaseMissing("ms_items", db.Values{"name": "Mocha"})
+}

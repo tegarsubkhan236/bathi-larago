@@ -25,16 +25,24 @@ type MenuVariantInput struct {
 	Ingredients []repositories.RecipeIngredient `json:"ingredients"`
 }
 
+// MenuStockItemInput is an ingredient created together with the menu; Ref is a negative id used by recipes.
+type MenuStockItemInput struct {
+	Ref  int64  `json:"ref"`
+	Name string `json:"name"`
+	Unit string `json:"unit"`
+}
+
 // MenuInput describes a whole F&B menu: product, variants, prices and recipes.
 type MenuInput struct {
-	BusinessID  int64              `json:"business_id"`
-	OutletID    int64              `json:"outlet_id"`
-	Name        string             `json:"name"`
-	Code        string             `json:"code"`
-	BrandName   string             `json:"brand_name"`
-	CategoryID  int64              `json:"category_id"`
-	NewCategory string             `json:"new_category"`
-	Variants    []MenuVariantInput `json:"variants"`
+	BusinessID  int64                `json:"business_id"`
+	OutletID    int64                `json:"outlet_id"`
+	Name        string               `json:"name"`
+	Code        string               `json:"code"`
+	BrandName   string               `json:"brand_name"`
+	CategoryID  int64                `json:"category_id"`
+	NewCategory string               `json:"new_category"`
+	StockItems  []MenuStockItemInput `json:"new_stock_items"`
+	Variants    []MenuVariantInput   `json:"variants"`
 }
 
 var (
@@ -160,10 +168,14 @@ func (s *masterService) buildMenu(ctx context.Context, user *models.User, input 
 	} else {
 		menu.Code = uniqueCode(codeFrom(name, "MENU"), taken)
 	}
+	newRefs, err := s.menuStockItems(ctx, input, &menu)
+	if err != nil {
+		return menu, err
+	}
 	canPrice := s.authorization.Permit("price.manage", input.BusinessID, input.OutletID)(ctx, user) == nil
 	variantCodes := map[string]bool{}
 	for _, entry := range input.Variants {
-		variant, err := buildMenuVariant(entry, len(input.Variants) == 1, variantCodes)
+		variant, err := buildMenuVariant(entry, len(input.Variants) == 1, variantCodes, newRefs)
 		if err != nil {
 			return menu, err
 		}
@@ -207,7 +219,7 @@ func (s *masterService) menuCategory(ctx context.Context, input MenuInput, menu 
 	return ErrInvalid
 }
 
-func buildMenuVariant(entry MenuVariantInput, single bool, taken map[string]bool) (repositories.NewMenuVariant, error) {
+func buildMenuVariant(entry MenuVariantInput, single bool, taken map[string]bool, newRefs map[int64]bool) (repositories.NewMenuVariant, error) {
 	name := strings.TrimSpace(entry.Name)
 	if name == "" && single {
 		name = "Default"
@@ -226,7 +238,7 @@ func buildMenuVariant(entry MenuVariantInput, single bool, taken map[string]bool
 	}
 	seenStock := map[int64]bool{}
 	for _, ingredient := range entry.Ingredients {
-		if ingredient.StockItemID <= 0 || seenStock[ingredient.StockItemID] ||
+		if ingredient.StockItemID == 0 || (ingredient.StockItemID < 0 && !newRefs[ingredient.StockItemID]) || seenStock[ingredient.StockItemID] ||
 			!recipeQuantity.MatchString(ingredient.Quantity) || strings.Trim(ingredient.Quantity, "0.") == "" {
 			return variant, ErrInvalid
 		}
@@ -234,4 +246,36 @@ func buildMenuVariant(entry MenuVariantInput, single bool, taken map[string]bool
 		variant.Ingredients = append(variant.Ingredients, ingredient)
 	}
 	return variant, nil
+}
+
+var stockUnit = regexp.MustCompile(`^[A-Za-z]{1,20}$`)
+
+// menuStockItems validates ingredients created with the menu and returns their refs.
+func (s *masterService) menuStockItems(ctx context.Context, input MenuInput, menu *repositories.NewMenu) (map[int64]bool, error) {
+	refs := map[int64]bool{}
+	if len(input.StockItems) == 0 {
+		return refs, nil
+	}
+	if len(input.StockItems) > 50 {
+		return nil, ErrInvalid
+	}
+	codes, err := s.store.TakenCodes(ctx, "ms_stock_items", input.OutletID, "")
+	if err != nil {
+		return nil, err
+	}
+	taken := map[string]bool{}
+	for _, code := range codes {
+		taken[code] = true
+	}
+	for _, item := range input.StockItems {
+		name := strings.TrimSpace(item.Name)
+		if item.Ref >= 0 || refs[item.Ref] || name == "" || len(name) > 180 || !stockUnit.MatchString(item.Unit) {
+			return nil, ErrInvalid
+		}
+		refs[item.Ref] = true
+		menu.StockItems = append(menu.StockItems, repositories.NewStockItem{
+			Ref: item.Ref, Name: name, Unit: strings.ToUpper(item.Unit), Code: uniqueCode(codeFrom(name, "BAHAN"), taken),
+		})
+	}
+	return refs, nil
 }

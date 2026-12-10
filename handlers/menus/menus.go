@@ -31,14 +31,15 @@ func Create(r *web.Request) *web.Response {
 }
 
 type Input struct {
-	BusinessID  int64                       `json:"business_id"`
-	OutletID    int64                       `json:"outlet_id"`
-	Name        string                      `json:"name"`
-	Code        string                      `json:"code"`
-	BrandName   string                      `json:"brand_name"`
-	CategoryID  int64                       `json:"category_id"`
-	NewCategory string                      `json:"new_category"`
-	Variants    []services.MenuVariantInput `json:"variants"`
+	BusinessID  int64                         `json:"business_id"`
+	OutletID    int64                         `json:"outlet_id"`
+	Name        string                        `json:"name"`
+	Code        string                        `json:"code"`
+	BrandName   string                        `json:"brand_name"`
+	CategoryID  int64                         `json:"category_id"`
+	NewCategory string                        `json:"new_category"`
+	StockItems  []services.MenuStockItemInput `json:"new_stock_items"`
+	Variants    []services.MenuVariantInput   `json:"variants"`
 }
 
 func (f *Input) Rules() validation.Rules {

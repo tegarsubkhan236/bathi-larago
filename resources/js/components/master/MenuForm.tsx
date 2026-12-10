@@ -38,10 +38,11 @@ export default function MenuForm({
     const [outlet, setOutlet] = useState(outletId || (outlets.length === 1 ? outlets[0].id : 0));
     const [newCategory, setNewCategory] = useState(false);
     const [perChannel, setPerChannel] = useState(false);
+    const [newStock, setNewStock] = useState<MenuStockItem[]>([]);
     const [variants, setVariants] = useState<Variant[]>(() => [blank()]);
     const form = useForm({ name: '', category_id: '', new_category: '', brand_name: '', code: '' });
     const outletCategories = categories.filter((category) => category.outletId === outlet);
-    const outletStock = stockItems.filter((item) => item.outletId === outlet);
+    const outletStock = [...stockItems.filter((item) => item.outletId === outlet), ...newStock];
     const single = variants.length === 1;
 
     const change = (key: number, changes: Partial<Variant>) =>
@@ -64,6 +65,11 @@ export default function MenuForm({
             brand_name: data.brand_name,
             category_id: newCategory ? 0 : Number(data.category_id || 0),
             new_category: newCategory ? data.new_category : '',
+            new_stock_items: newStock
+                .filter((item) =>
+                    variants.some((variant) => variant.ingredients.some((row) => row.stockItemId === item.id)),
+                )
+                .map((item) => ({ ref: item.id, name: item.name, unit: item.unit })),
             variants: variants.map((variant) => ({
                 name: variant.name,
                 prices: pricesOf(variant),
@@ -89,6 +95,7 @@ export default function MenuForm({
                                 setOutlet(Number(event.target.value));
                                 form.setData('category_id', '');
                                 setVariants(variants.map((variant) => ({ ...variant, ingredients: [] })));
+                                setNewStock([]);
                             }}
                             className={field}
                         >
@@ -269,15 +276,12 @@ export default function MenuForm({
                 <div>
                     <h2 className="text-xl font-semibold">Resep (opsional)</h2>
                     <p className="mt-1 text-sm text-work-muted">
-                        Jumlah bahan untuk satu porsi. Stok bahan berkurang otomatis saat menu terjual.
+                        Jumlah bahan untuk satu porsi. Bahan yang belum ada bisa dibuat langsung dari daftar bahan. Stok
+                        bahan berkurang otomatis saat menu terjual.
                     </p>
                 </div>
-                {outletStock.length === 0 ? (
-                    <p className="text-sm text-work-muted">
-                        {outlet
-                            ? 'Outlet ini belum punya barang stok, jadi resep bisa diisi nanti dari halaman produk.'
-                            : 'Pilih outlet untuk mengisi resep.'}
-                    </p>
+                {!outlet ? (
+                    <p className="text-sm text-work-muted">Pilih outlet untuk mengisi resep.</p>
                 ) : (
                     variants.map((variant, index) => (
                         <RecipeTable
@@ -286,6 +290,11 @@ export default function MenuForm({
                             rows={variant.ingredients}
                             stockItems={outletStock}
                             nextKey={() => keys.current++}
+                            onCreateStock={(name, unit) => {
+                                const id = -(newStock.length + 1);
+                                setNewStock([...newStock, { id, outletId: outlet, name, unit }]);
+                                return id;
+                            }}
                             onChange={(ingredients) => change(variant.key, { ingredients })}
                             copyFrom={
                                 index > 0 && variants[0].ingredients.length > 0
@@ -344,6 +353,7 @@ function RecipeTable({
     stockItems,
     nextKey,
     onChange,
+    onCreateStock,
     copyFrom,
 }: {
     title: string;
@@ -351,8 +361,11 @@ function RecipeTable({
     stockItems: MenuStockItem[];
     nextKey: () => number;
     onChange: (rows: Ingredient[]) => void;
+    onCreateStock: (name: string, unit: string) => number;
     copyFrom?: () => void;
 }) {
+    const [creating, setCreating] = useState<number | null>(null);
+    const [draft, setDraft] = useState({ name: '', unit: '' });
     const update = (key: number, changes: Partial<Ingredient>) =>
         onChange(rows.map((row) => (row.key === key ? { ...row, ...changes } : row)));
     return (
@@ -396,12 +409,14 @@ function RecipeTable({
                                             required
                                             aria-label="Bahan"
                                             value={row.stockItemId || ''}
-                                            onChange={(event) =>
-                                                update(row.key, { stockItemId: Number(event.target.value) })
-                                            }
+                                            onChange={(event) => {
+                                                if (event.target.value === 'new') return setCreating(row.key);
+                                                update(row.key, { stockItemId: Number(event.target.value) });
+                                            }}
                                             className={`${field} w-56`}
                                         >
                                             <option value="">Pilih barang stok</option>
+                                            <option value="new">+ Buat bahan baru…</option>
                                             {stockItems.map((item) => (
                                                 <option
                                                     key={item.id}
@@ -411,7 +426,7 @@ function RecipeTable({
                                                             other.key !== row.key && other.stockItemId === item.id,
                                                     )}
                                                 >
-                                                    {item.name}
+                                                    {item.id < 0 ? `${item.name} (baru)` : item.name}
                                                 </option>
                                             ))}
                                         </select>
@@ -446,9 +461,55 @@ function RecipeTable({
                     </table>
                 </div>
             )}
+            {creating !== null && (
+                <div className="flex flex-wrap items-end gap-3 rounded-lg border border-work-line bg-work-mist p-3">
+                    <label className="grid gap-1 text-sm">
+                        Nama bahan baru
+                        <input
+                            value={draft.name}
+                            maxLength={180}
+                            onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                            placeholder="Contoh: Susu UHT"
+                            className={field}
+                        />
+                    </label>
+                    <label className="grid gap-1 text-sm">
+                        Satuan
+                        <input
+                            list="menu-units"
+                            value={draft.unit}
+                            maxLength={20}
+                            onChange={(event) => setDraft({ ...draft, unit: event.target.value })}
+                            placeholder="ML"
+                            className={`${field} w-28`}
+                        />
+                        <datalist id="menu-units">
+                            {['GR', 'KG', 'ML', 'L', 'PCS'].map((unit) => (
+                                <option key={unit} value={unit} />
+                            ))}
+                        </datalist>
+                    </label>
+                    <button
+                        type="button"
+                        disabled={!draft.name.trim() || !/^[A-Za-z]{1,20}$/.test(draft.unit)}
+                        onClick={() => {
+                            update(creating, {
+                                stockItemId: onCreateStock(draft.name.trim(), draft.unit.toUpperCase()),
+                            });
+                            setCreating(null);
+                            setDraft({ name: '', unit: '' });
+                        }}
+                        className="rounded-lg bg-work-accent px-4 py-2 text-sm font-semibold text-work-night disabled:opacity-50"
+                    >
+                        Buat bahan
+                    </button>
+                    <button type="button" onClick={() => setCreating(null)} className="text-sm font-semibold underline">
+                        Batal
+                    </button>
+                </div>
+            )}
             <button
                 type="button"
-                disabled={rows.length >= stockItems.length}
                 onClick={() => onChange([...rows, { key: nextKey(), stockItemId: 0, quantity: '' }])}
                 className="rounded-lg border border-work-line px-4 py-2 text-sm font-semibold disabled:opacity-50"
             >

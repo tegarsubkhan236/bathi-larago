@@ -19,6 +19,12 @@ type MenuPrice struct {
 	Amount  string
 }
 
+// NewStockItem is an ingredient created with the menu; recipes refer to it by a negative Ref.
+type NewStockItem struct {
+	Ref              int64
+	Code, Name, Unit string
+}
+
 type NewMenuVariant struct {
 	Code, Name  string
 	Prices      []MenuPrice
@@ -32,6 +38,7 @@ type NewMenu struct {
 	CategoryCode, CategoryName       string
 	Code, Name, BrandName            string
 	Active                           bool
+	StockItems                       []NewStockItem
 	Variants                         []NewMenuVariant
 }
 
@@ -39,9 +46,9 @@ func (MasterDB) MenuStockItems(ctx context.Context, divisionID, outletID int64) 
 	return db.Select[MenuStockItem](ctx, "SELECT id,outlet_id,name,base_unit_code AS unit FROM ms_stock_items WHERE active=1 AND division_id=? AND (?=0 OR outlet_id=?) ORDER BY name,id", divisionID, outletID, outletID)
 }
 
-// TakenCodes lists codes in an outlet's items or categories that start with prefix.
+// TakenCodes lists codes in an outlet's items, categories or stock items that start with prefix.
 func (MasterDB) TakenCodes(ctx context.Context, table string, outletID int64, prefix string) ([]string, error) {
-	if table != "ms_items" && table != "ms_categories" {
+	if table != "ms_items" && table != "ms_categories" && table != "ms_stock_items" {
 		return nil, ErrMasterRowMissing
 	}
 	return db.Select[string](ctx, "SELECT code FROM "+table+" WHERE outlet_id=? AND code LIKE CONCAT(?, '%')", outletID, prefix)
@@ -51,6 +58,10 @@ func (MasterDB) CreateMenu(ctx context.Context, menu NewMenu) (int64, error) {
 	var itemID int64
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if err := lockMenuStockItems(ctx, menu); err != nil {
+			return err
+		}
+		created, err := insertMenuStockItems(ctx, menu)
+		if err != nil {
 			return err
 		}
 		var category any
@@ -79,7 +90,7 @@ func (MasterDB) CreateMenu(ctx context.Context, menu NewMenu) (int64, error) {
 			return err
 		}
 		for _, variant := range menu.Variants {
-			if err := insertMenuVariant(ctx, menu, itemID, variant); err != nil {
+			if err := insertMenuVariant(ctx, menu, itemID, variant, created); err != nil {
 				return err
 			}
 		}
@@ -91,6 +102,9 @@ func (MasterDB) CreateMenu(ctx context.Context, menu NewMenu) (int64, error) {
 func lockMenuStockItems(ctx context.Context, menu NewMenu) error {
 	for _, variant := range menu.Variants {
 		for _, ingredient := range variant.Ingredients {
+			if ingredient.StockItemID < 0 {
+				continue
+			}
 			matches, err := db.Select[int64](ctx, "SELECT id FROM ms_stock_items WHERE id=? AND outlet_id=? AND active=1 FOR UPDATE", ingredient.StockItemID, menu.OutletID)
 			if err != nil {
 				return err
@@ -103,7 +117,22 @@ func lockMenuStockItems(ctx context.Context, menu NewMenu) error {
 	return nil
 }
 
-func insertMenuVariant(ctx context.Context, menu NewMenu, itemID int64, variant NewMenuVariant) error {
+func insertMenuStockItems(ctx context.Context, menu NewMenu) (map[int64]int64, error) {
+	created := map[int64]int64{}
+	for _, item := range menu.StockItems {
+		result, err := db.Exec(ctx, "INSERT INTO ms_stock_items(outlet_id,division_id,code,name,base_unit_code) VALUES(?,?,?,?,?)",
+			menu.OutletID, menu.DivisionID, item.Code, item.Name, item.Unit)
+		if err != nil {
+			return nil, err
+		}
+		if created[item.Ref], err = result.LastInsertId(); err != nil {
+			return nil, err
+		}
+	}
+	return created, nil
+}
+
+func insertMenuVariant(ctx context.Context, menu NewMenu, itemID int64, variant NewMenuVariant, created map[int64]int64) error {
 	result, err := db.Exec(ctx, "INSERT INTO ms_item_variants(outlet_id,division_id,item_id,code,name,track_stock) VALUES(?,?,?,?,?,?)",
 		menu.OutletID, menu.DivisionID, itemID, variant.Code, variant.Name, len(variant.Ingredients) > 0)
 	if err != nil {
@@ -120,8 +149,12 @@ func insertMenuVariant(ctx context.Context, menu NewMenu, itemID int64, variant 
 		}
 	}
 	for _, ingredient := range variant.Ingredients {
+		stockID := ingredient.StockItemID
+		if stockID < 0 {
+			stockID = created[stockID]
+		}
 		if _, err := db.Exec(ctx, "INSERT INTO ms_variant_components(outlet_id,variant_id,stock_item_id,qty_per_sale) VALUES(?,?,?,?)",
-			menu.OutletID, variantID, ingredient.StockItemID, ingredient.Quantity); err != nil {
+			menu.OutletID, variantID, stockID, ingredient.Quantity); err != nil {
 			return err
 		}
 	}
