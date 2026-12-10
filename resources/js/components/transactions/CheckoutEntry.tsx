@@ -113,7 +113,7 @@ export default function CheckoutEntry({
             ) : (
                 <Form
                     key={formVersion}
-                    action="/transactions/checkout"
+                    action="/transactions/checkouts"
                     method="post"
                     className="grid gap-3 sm:grid-cols-2"
                     onSuccess={(page) => {

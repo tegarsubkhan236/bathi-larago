@@ -1,4 +1,4 @@
-package transactions
+package checkouts
 
 import (
 	"go.laravel.com/web"
@@ -8,14 +8,14 @@ import (
 	"app/services"
 )
 
-func StoreCheckout(r *web.Request) *web.Response {
+func Store(r *web.Request) *web.Response {
 	input, err := r.Bind[services.CheckoutInput]()
 	if err != nil {
 		return web.Abort(400)
 	}
-	result, err := services.From(r).Transactions.Checkout(r, models.CurrentUser(r), input)
+	notice, err := services.From(r).Transactions.Checkout(r, models.CurrentUser(r), input)
 	if err != nil {
 		return respond.Error(r, err)
 	}
-	return redirect(r, result)
+	return respond.Transaction(r, notice)
 }

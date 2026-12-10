@@ -267,14 +267,14 @@ func TestFNBRecipeDeductsIngredientsAtCheckout(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	client.ActingAs(&super).Post("/transactions/cash", url.Values{
+	client.ActingAs(&super).Post("/transactions/cash-movements", url.Values{
 		"business_id": idValue(fixture.DivisionID), "register_id": idValue(fixture.RegisterID), "action": {"open"}, "amount": {"0"},
 	}).AssertInertia("Transactions/Operations")
 	shift, err := db.SelectOne[int64](ctx, "SELECT id FROM tr_cashier_shifts WHERE cash_register_id=? AND status='OPEN'", fixture.RegisterID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	client.ActingAs(&super).Post("/transactions/checkout", url.Values{
+	client.ActingAs(&super).Post("/transactions/checkouts", url.Values{
 		"business_id": idValue(fixture.DivisionID), "register_id": idValue(fixture.RegisterID), "shift_id": idValue(shift),
 		"location_id": idValue(fixture.LocationID), "variant_id": idValue(variant), "code": {"RECIPE-SALE"},
 		"channel": {"DINE_IN"}, "quantity": {"2"}, "method": {"CASH"}, "tendered": {"20000"},
@@ -493,14 +493,14 @@ func TestRetailProductLinksOneStockItemAndSells(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	client.ActingAs(&super).Post("/transactions/cash", url.Values{
+	client.ActingAs(&super).Post("/transactions/cash-movements", url.Values{
 		"business_id": idValue(row.DivisionID), "register_id": idValue(row.RegisterID), "action": {"open"}, "amount": {"0"},
 	}).AssertInertia("Transactions/Operations")
 	shift, err := db.SelectOne[int64](ctx, "SELECT id FROM tr_cashier_shifts WHERE cash_register_id=? AND status='OPEN'", row.RegisterID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	client.ActingAs(&super).Post("/transactions/checkout", url.Values{
+	client.ActingAs(&super).Post("/transactions/checkouts", url.Values{
 		"business_id": idValue(row.DivisionID), "register_id": idValue(row.RegisterID), "shift_id": idValue(shift),
 		"location_id": idValue(row.LocationID), "variant_id": idValue(variant), "code": {"NEW-WATER-SALE"},
 		"channel": {"WALK_IN"}, "quantity": {"2"}, "method": {"CASH"}, "tendered": {"20000"},

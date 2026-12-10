@@ -121,7 +121,7 @@ func TestCashierOpensRecordsCashAndClosesShift(t *testing.T) {
 		t.Fatal(err)
 	}
 	submit := func(action, amount string, shift int64) {
-		client.ActingAs(&cashier).Post("/transactions/cash", url.Values{
+		client.ActingAs(&cashier).Post("/transactions/cash-movements", url.Values{
 			"business_id": {strconv.FormatInt(row.DivisionID, 10)}, "register_id": {strconv.FormatInt(row.ID, 10)},
 			"shift_id": {strconv.FormatInt(shift, 10)}, "action": {action}, "amount": {amount}, "reason": {"Tambahan modal"}},
 		).AssertInertia("Transactions/Operations")
@@ -205,7 +205,7 @@ func TestSupplierPurchasePostsPartialAndFinalReceipts(t *testing.T) {
 		t.Fatal(err)
 	}
 	receive := func(number, qty string) {
-		client.ActingAs(&super).Post("/transactions/receipts", url.Values{
+		client.ActingAs(&super).Post("/transactions/purchase-receipts", url.Values{
 			"business_id": id(row.DivisionID), "location_id": id(row.LocationID), "line_id": id(line), "number": {number}, "quantity": {qty},
 		}).AssertInertia("Transactions/Operations")
 	}
@@ -213,7 +213,7 @@ func TestSupplierPurchasePostsPartialAndFinalReceipts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client.ActingAs(&super).Post("/transactions/receipts", url.Values{
+	client.ActingAs(&super).Post("/transactions/purchase-receipts", url.Values{
 		"business_id": id(row.DivisionID), "location_id": id(row.LocationID),
 		"items": {fmt.Sprintf(`[{"item":%d,"quantity":"1.5"},{"item":%d,"quantity":"1"}]`, line, secondLine)},
 	}).AssertInertia("Transactions/Operations")
@@ -300,7 +300,7 @@ func TestCheckoutPostsPaymentAndStockOnlyOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := func(value int64) []string { return []string{strconv.FormatInt(value, 10)} }
-	client.ActingAs(&super).Post("/transactions/cash", url.Values{
+	client.ActingAs(&super).Post("/transactions/cash-movements", url.Values{
 		"business_id": id(row.DivisionID), "register_id": id(row.RegisterID), "action": {"open"}, "amount": {"0"},
 	}).AssertInertia("Transactions/Operations")
 	shift, err := db.SelectOne[int64](ctx, "SELECT id FROM tr_cashier_shifts WHERE cash_register_id=? AND status='OPEN'", row.RegisterID)
@@ -316,7 +316,7 @@ func TestCheckoutPostsPaymentAndStockOnlyOnce(t *testing.T) {
 	}
 	form.Set("options", strconv.FormatInt(option, 10))
 	for range 2 {
-		client.ActingAs(&super).Post("/transactions/checkout", form).AssertInertia("Transactions/Index")
+		client.ActingAs(&super).Post("/transactions/checkouts", form).AssertInertia("Transactions/Index")
 	}
 	order, err := db.SelectOne[int64](ctx, "SELECT id FROM tr_sales_orders WHERE order_code='TEST-CHECKOUT'")
 	if err != nil {
@@ -331,10 +331,10 @@ func TestCheckoutPostsPaymentAndStockOnlyOnce(t *testing.T) {
 	form.Set("method", "QRIS")
 	form.Set("code", "TEST-QRIS")
 	form.Set("reference", "TEST-QRIS-REFERENCE")
-	client.ActingAs(&super).Post("/transactions/checkout", form).AssertInertia("Transactions/Index")
+	client.ActingAs(&super).Post("/transactions/checkouts", form).AssertInertia("Transactions/Index")
 	client.AssertDatabaseHas("tr_payments", db.Values{"method_code": "QRIS", "external_reference": "TEST-QRIS-REFERENCE", "amount": "20000"})
 	form.Set("code", "TEST-QRIS-DUPLICATE")
-	client.ActingAs(&super).Post("/transactions/checkout", form).AssertInertia("Transactions/Index")
+	client.ActingAs(&super).Post("/transactions/checkouts", form).AssertInertia("Transactions/Index")
 	duplicate, err := db.SelectOne[int64](ctx, "SELECT COUNT(*) FROM tr_sales_orders WHERE order_code='TEST-QRIS-DUPLICATE'")
 	if err != nil || duplicate != 0 {
 		t.Fatalf("duplicate QRIS reference created an order: %d, %v", duplicate, err)
@@ -345,7 +345,7 @@ func TestCheckoutPostsPaymentAndStockOnlyOnce(t *testing.T) {
 	form.Del("reference")
 	form.Del("options")
 	form.Set("items", fmt.Sprintf(`[{"variant":%d,"quantity":"1","optionIds":[%d]},{"variant":%d,"quantity":"1"}]`, row.VariantID, option, row.VariantID))
-	client.ActingAs(&super).Post("/transactions/checkout", form).AssertInertia("Transactions/Index")
+	client.ActingAs(&super).Post("/transactions/checkouts", form).AssertInertia("Transactions/Index")
 	generated, err := db.SelectOne[int64](ctx, "SELECT id FROM tr_sales_orders WHERE order_code LIKE 'POS-%' AND created_shift_id=?", shift)
 	if err != nil {
 		t.Fatal(err)
@@ -395,24 +395,25 @@ func TestReturnRequestsReserveOnlyEligibleQuantities(t *testing.T) {
 		if example.kind == "PURCHASE" {
 			module = "supplier-returns"
 		}
-		form := url.Values{"business_id": id(example.source.DivisionID), "return_id": id(request), "module": {module}, "action": {"approve"}}
-		client.ActingAs(&super).Post("/transactions/return-actions", form).AssertInertia("Transactions/Operations")
+		form := url.Values{"business_id": id(example.source.DivisionID), "module": {module}, "action": {"approve"}}
+		returnURL := fmt.Sprintf("/transactions/returns/%d", request)
+		client.ActingAs(&super).Put(returnURL, form).AssertInertia("Transactions/Operations")
 		client.AssertDatabaseHas("tr_refunds", db.Values{"id": request, "status": "APPROVED"})
 		if example.kind == "PURCHASE" {
 			form.Set("action", "ship")
 			form.Set("evidence", "TEST-SURAT-JALAN")
-			client.ActingAs(&super).Post("/transactions/return-actions", form).AssertInertia("Transactions/Operations")
+			client.ActingAs(&super).Put(returnURL, form).AssertInertia("Transactions/Operations")
 			client.AssertDatabaseHas("tr_refunds", db.Values{"id": request, "status": "SHIPPED"})
 			form.Set("action", "settle")
 			form.Set("settlement", "CREDIT")
-			client.ActingAs(&super).Post("/transactions/return-actions", form).AssertInertia("Transactions/Operations")
+			client.ActingAs(&super).Put(returnURL, form).AssertInertia("Transactions/Operations")
 			client.AssertDatabaseHas("tr_refunds", db.Values{"id": request, "status": "SETTLED"})
 		} else {
 			register, err := db.SelectOne[int64](ctx, "SELECT id FROM ms_cash_registers WHERE code='MINI-01'")
 			if err != nil {
 				t.Fatal(err)
 			}
-			client.ActingAs(&super).Post("/transactions/cash", url.Values{"business_id": id(example.source.DivisionID), "register_id": id(register), "action": {"open"}, "amount": {"50000"}}).AssertInertia("Transactions/Operations")
+			client.ActingAs(&super).Post("/transactions/cash-movements", url.Values{"business_id": id(example.source.DivisionID), "register_id": id(register), "action": {"open"}, "amount": {"50000"}}).AssertInertia("Transactions/Operations")
 			shift, err := db.SelectOne[int64](ctx, "SELECT id FROM tr_cashier_shifts WHERE cash_register_id=? AND status='OPEN'", register)
 			if err != nil {
 				t.Fatal(err)
@@ -420,7 +421,7 @@ func TestReturnRequestsReserveOnlyEligibleQuantities(t *testing.T) {
 			form.Set("action", "complete")
 			form.Set("restock", "1")
 			form.Set("shift_id", strconv.FormatInt(shift, 10))
-			client.ActingAs(&super).Post("/transactions/return-actions", form).AssertInertia("Transactions/Operations")
+			client.ActingAs(&super).Put(returnURL, form).AssertInertia("Transactions/Operations")
 			client.AssertDatabaseHas("tr_refunds", db.Values{"id": request, "status": "COMPLETED", "cashier_shift_id": shift})
 			line, err := db.SelectOne[int64](ctx, "SELECT id FROM tr_refund_lines WHERE refund_id=?", request)
 			if err != nil {
@@ -545,7 +546,7 @@ func TestCheckoutUsesTheTierPriceForTheLineQuantity(t *testing.T) {
 		AssertProp("checkoutProducts.0.amount", base).
 		AssertProp("checkoutProducts.0.tiers.0.minQuantity", "3.0000").
 		AssertProp("checkoutProducts.0.tiers.0.amount", "15000.00")
-	client.ActingAs(&super).Post("/transactions/cash", url.Values{
+	client.ActingAs(&super).Post("/transactions/cash-movements", url.Values{
 		"business_id": idValue(row.DivisionID), "register_id": idValue(row.RegisterID), "action": {"open"}, "amount": {"0"},
 	}).AssertInertia("Transactions/Operations")
 	shift, err := db.SelectOne[int64](ctx, "SELECT id FROM tr_cashier_shifts WHERE cash_register_id=? AND status='OPEN'", row.RegisterID)
@@ -553,7 +554,7 @@ func TestCheckoutUsesTheTierPriceForTheLineQuantity(t *testing.T) {
 		t.Fatal(err)
 	}
 	sell := func(code, quantity string) {
-		client.ActingAs(&super).Post("/transactions/checkout", url.Values{
+		client.ActingAs(&super).Post("/transactions/checkouts", url.Values{
 			"business_id": idValue(row.DivisionID), "register_id": idValue(row.RegisterID), "shift_id": idValue(shift),
 			"location_id": idValue(row.LocationID), "variant_id": idValue(row.VariantID), "code": {code},
 			"channel": {"DINE_IN"}, "quantity": {quantity}, "method": {"CASH"}, "tendered": {"100000"},

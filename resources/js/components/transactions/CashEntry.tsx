@@ -27,7 +27,7 @@ export default function CashEntry({
                         : 'Tidak ada mesin kas aktif di outlet yang dapat Anda akses.'}
                 </p>
             ) : (
-                <Form action="/transactions/cash" method="post" className="grid gap-3 sm:grid-cols-2">
+                <Form action="/transactions/cash-movements" method="post" className="grid gap-3 sm:grid-cols-2">
                     {({ processing }) => (
                         <>
                             <input type="hidden" name="business_id" value={division} />

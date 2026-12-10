@@ -19,15 +19,14 @@ export default function ReturnTasks({ division, module, tasks, registers }: Prop
             {tasks.map((task) => (
                 <Form
                     key={task.id}
-                    action="/transactions/return-actions"
-                    method="post"
+                    action={`/transactions/returns/${task.id}`}
+                    method="put"
                     className="space-y-3 rounded-lg border border-work-line p-4"
                 >
                     {({ processing }) => (
                         <>
                             <input type="hidden" name="business_id" value={division} />
                             <input type="hidden" name="module" value={module} />
-                            <input type="hidden" name="return_id" value={task.id} />
                             <p className="font-semibold">{task.name}</p>
                             <div className="flex flex-wrap items-end gap-2">
                                 {task.status === 'REQUESTED' ? (

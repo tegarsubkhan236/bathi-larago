@@ -8,16 +8,31 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
-	"app/handlers/access"
+	"app/handlers/adminbusinesses"
+	"app/handlers/adminoutlets"
+	"app/handlers/admins"
+	"app/handlers/businesses"
+	"app/handlers/cashmovements"
+	"app/handlers/checkouts"
 	"app/handlers/dashboard"
 	"app/handlers/loginotps"
 	"app/handlers/master"
+	"app/handlers/outlets"
 	"app/handlers/passwordsessions"
+	"app/handlers/purchasereceipts"
+	"app/handlers/purchases"
 	"app/handlers/recipes"
+	"app/handlers/refunds"
+	"app/handlers/returns"
 	"app/handlers/rolepermissions"
 	"app/handlers/roles"
 	"app/handlers/sessions"
+	"app/handlers/staff"
+	"app/handlers/stockcounts"
+	"app/handlers/supplierreturns"
 	"app/handlers/transactions"
+	"app/handlers/transferreceipts"
+	"app/handlers/transfers"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -31,23 +46,23 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
 		route.Get("/transactions", transactions.Index).Name("transactions.index")
-		route.Post("/transactions/cash", transactions.StoreCash)
-		route.Post("/transactions/refunds", transactions.StoreReturn)
-		route.Post("/transactions/supplier-returns", transactions.StoreSupplierReturn)
-		route.Post("/transactions/return-actions", transactions.UpdateReturn)
-		route.Post("/transactions/checkout", transactions.StoreCheckout)
-		route.Post("/transactions/purchases", transactions.StorePurchase)
-		route.Post("/transactions/receipts", transactions.StoreReceipt)
-		route.Post("/transactions/transfers", transactions.StoreTransfer)
-		route.Post("/transactions/transfer-receipts", transactions.StoreTransferReceipt)
-		route.Post("/transactions/stock-counts", transactions.StoreStockCount)
+		route.Post("/transactions/cash-movements", cashmovements.Store)
+		route.Post("/transactions/checkouts", checkouts.Store)
+		route.Post("/transactions/refunds", refunds.Store)
+		route.Post("/transactions/supplier-returns", supplierreturns.Store)
+		route.Put("/transactions/returns/{return}", returns.Update)
+		route.Post("/transactions/purchases", purchases.Store)
+		route.Post("/transactions/purchase-receipts", purchasereceipts.Store)
+		route.Post("/transactions/transfers", transfers.Store)
+		route.Post("/transactions/transfer-receipts", transferreceipts.Store)
+		route.Post("/transactions/stock-counts", stockcounts.Store)
 		route.Post("/logout", sessions.Destroy).Name("logout")
-		route.Post("/businesses", access.StoreBusiness)
-		route.Post("/admins", access.StoreAdmin)
-		route.Post("/admin-businesses", access.StoreAdminBusiness)
-		route.Post("/admin-outlets", access.StoreAdminOutlet)
-		route.Post("/outlets", access.StoreOutlet)
-		route.Post("/staff", access.StoreStaff)
+		route.Post("/businesses", businesses.Store)
+		route.Post("/admins", admins.Store)
+		route.Post("/admin-businesses", adminbusinesses.Store)
+		route.Post("/admin-outlets", adminoutlets.Store)
+		route.Post("/outlets", outlets.Store)
+		route.Post("/staff", staff.Store)
 		route.Get("/roles", roles.Index).Name("roles.index")
 		route.Get("/master/{table}", master.Index).Name("master.index")
 		route.Get("/master/{table}/create", master.Create)

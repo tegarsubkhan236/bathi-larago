@@ -32,7 +32,7 @@ export default function Procurement({ division, receiving, outlets, suppliers, i
                 </p>
             ) : (
                 <Form
-                    action={receiving ? '/transactions/receipts' : '/transactions/purchases'}
+                    action={receiving ? '/transactions/purchase-receipts' : '/transactions/purchases'}
                     method="post"
                     className="grid gap-3 sm:grid-cols-2"
                 >
