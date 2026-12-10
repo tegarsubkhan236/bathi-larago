@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"errors"
 
 	"app/models"
 	"app/repositories"
@@ -22,6 +21,8 @@ func (n TransactionNotice) withMessage(key, message string) TransactionNotice {
 
 type Transactions interface {
 	Index(context.Context, *models.User, TransactionQuery) (TransactionPage, error)
+	Sales(context.Context, *models.User, SaleQuery) (TransactionPage, error)
+	Sale(context.Context, *models.User, SaleQuery, int64) (TransactionPage, error)
 	Checkout(context.Context, *models.User, CheckoutInput) (TransactionNotice, error)
 	Cash(context.Context, *models.User, CashInput) (TransactionNotice, error)
 	StockCount(context.Context, *models.User, StockCountInput) (TransactionNotice, error)
@@ -42,7 +43,6 @@ func NewTransactions(store repositories.Transactions, dashboard Dashboard) Trans
 type TransactionQuery struct {
 	BusinessID int64  `json:"business_id"`
 	Module     string `json:"module"`
-	SaleID     int64  `json:"sale_id"`
 	Page       int64  `json:"page"`
 	OutletID   int64  `json:"outlet_id"`
 	LocationID int64  `json:"location_id"`
@@ -53,19 +53,9 @@ func (s *transactionService) Index(ctx context.Context, user *models.User, query
 	if query.Page > 1000000 {
 		return nil, ErrBadInput
 	}
-	workspace, err := s.dashboard.View(ctx, user, query.BusinessID)
-	if errors.Is(err, ErrForbidden) {
-		return nil, ErrForbidden
-	}
-	if errors.Is(err, ErrNotFound) {
-		return nil, ErrNotFound
-	}
+	workspace, business, hasBusiness, err := s.browseWorkspace(ctx, user, query.BusinessID)
 	if err != nil {
 		return nil, err
-	}
-	business, hasBusiness := workspace["business"].(models.Business)
-	if hasBusiness && query.BusinessID != 0 && query.BusinessID != business.ID {
-		return nil, ErrNotFound
 	}
 	outletIDs := workspaceOutletIDs(workspace)
 	page := max(query.Page, 1)
@@ -174,16 +164,11 @@ func (s *transactionService) Index(ctx context.Context, user *models.User, query
 	if !can["sale.create"] && !can["report.view"] {
 		return nil, ErrForbidden
 	}
-	store := s.store
-	sales, err := store.Sales(ctx, business.ID, outletIDs, (page-1)*25)
+	sales, err := s.store.Sales(ctx, business.ID, outletIDs, recentSales, 0)
 	if err != nil {
 		return nil, err
 	}
-	more := len(sales) > 25
-	if more {
-		sales = sales[:25]
-	}
-	props := TransactionPage{"workspace": workspace, "sales": sales, "page": page, "hasNext": more}
+	props := TransactionPage{"workspace": workspace, "sales": sales}
 	if hasBusiness && can["sale.create"] && can["payment.capture"] {
 		registers, err := s.store.RegisterChoices(ctx, business.ID, outletIDs)
 		if err != nil {
@@ -214,25 +199,17 @@ func (s *transactionService) Index(ctx context.Context, user *models.User, query
 		props["checkoutCode"] = documentNumber(ctx, "POS")
 		props["checkoutRegisters"], props["checkoutProducts"], props["checkoutLocations"] = registers, products, locations
 	}
-	if query.SaleID != 0 {
-		for _, sale := range sales {
-			if sale.ID != query.SaleID {
-				continue
-			}
-			lines, err := store.SaleLines(ctx, sale.ID)
-			if err != nil {
-				return nil, err
-			}
-			payments, err := store.SalePayments(ctx, sale.ID)
-			if err != nil {
-				return nil, err
-			}
-			props["selected"] = sale
-			props["lines"] = lines
-			props["payments"] = payments
-			return props, nil
-		}
-		return nil, ErrNotFound
-	}
 	return props, nil
+}
+
+func (s *transactionService) browseWorkspace(ctx context.Context, user *models.User, businessID int64) (map[string]any, models.Business, bool, error) {
+	workspace, err := s.dashboard.View(ctx, user, businessID)
+	if err != nil {
+		return nil, models.Business{}, false, err
+	}
+	business, hasBusiness := workspace["business"].(models.Business)
+	if hasBusiness && businessID != 0 && businessID != business.ID {
+		return nil, models.Business{}, false, ErrNotFound
+	}
+	return workspace, business, hasBusiness, nil
 }

@@ -37,23 +37,39 @@ type SalesDB struct{}
 const saleLineTotal = `ROUND(l.quantity*l.unit_price + COALESCE((SELECT SUM(m.quantity*m.price_snapshot)
  FROM tr_sales_line_modifiers m WHERE m.sales_line_id=l.id),0) - l.discount_amount + l.gratuity_amount + l.tax_amount,2)`
 
-func (SalesDB) List(ctx context.Context, division int64, outlets []int64, offset int64) ([]Sale, error) {
-	if len(outlets) == 0 {
-		return []Sale{}, nil
-	}
+const saleColumns = `SELECT s.id,s.order_code,s.invoice_number,o.name AS outlet,s.channel_code,
+ DATE_FORMAT(s.ordered_at,'%d/%m/%Y %H:%i') AS ordered,s.status,
+ CAST(COALESCE((SELECT SUM(` + saleLineTotal + `) FROM tr_sales_order_lines l WHERE l.order_id=s.id),0) AS CHAR) AS total
+ FROM tr_sales_orders s JOIN ms_outlets o ON o.id=s.outlet_id`
+
+func saleScope(division int64, outlets []int64) (string, []any) {
 	placeholders := make([]string, len(outlets))
 	args := []any{division}
 	for i, id := range outlets {
 		placeholders[i] = "?"
 		args = append(args, id)
 	}
-	args = append(args, offset)
-	return db.Select[Sale](ctx, `SELECT s.id,s.order_code,s.invoice_number,o.name AS outlet,s.channel_code,
- DATE_FORMAT(s.ordered_at,'%d/%m/%Y %H:%i') AS ordered,s.status,
- CAST(COALESCE((SELECT SUM(`+saleLineTotal+`) FROM tr_sales_order_lines l WHERE l.order_id=s.id),0) AS CHAR) AS total
- FROM tr_sales_orders s JOIN ms_outlets o ON o.id=s.outlet_id
- WHERE s.division_id=? AND s.outlet_id IN (`+strings.Join(placeholders, ",")+`)
- ORDER BY s.ordered_at DESC,s.id DESC LIMIT 26 OFFSET ?`, args...)
+	return " WHERE s.division_id=? AND s.outlet_id IN (" + strings.Join(placeholders, ",") + ")", args
+}
+
+func (SalesDB) List(ctx context.Context, division int64, outlets []int64, limit, offset int64) ([]Sale, error) {
+	if len(outlets) == 0 {
+		return []Sale{}, nil
+	}
+	where, args := saleScope(division, outlets)
+	return db.Select[Sale](ctx, saleColumns+where+" ORDER BY s.ordered_at DESC,s.id DESC LIMIT ? OFFSET ?", append(args, limit, offset)...)
+}
+
+func (SalesDB) Find(ctx context.Context, division int64, outlets []int64, id int64) (*Sale, error) {
+	if len(outlets) == 0 {
+		return nil, nil
+	}
+	where, args := saleScope(division, outlets)
+	sales, err := db.Select[Sale](ctx, saleColumns+where+" AND s.id=?", append(args, id)...)
+	if err != nil || len(sales) == 0 {
+		return nil, err
+	}
+	return &sales[0], nil
 }
 
 func (SalesDB) Lines(ctx context.Context, id int64) ([]SaleLine, error) {

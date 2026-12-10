@@ -10,7 +10,8 @@ import (
 )
 
 type Transactions interface {
-	Sales(context.Context, int64, []int64, int64) ([]Sale, error)
+	Sales(context.Context, int64, []int64, int64, int64) ([]Sale, error)
+	Sale(context.Context, int64, []int64, int64) (*Sale, error)
 	SaleLines(context.Context, int64) ([]SaleLine, error)
 	SalePayments(context.Context, int64) ([]SalePayment, error)
 	Operation(string) (OperationView, bool)
@@ -46,8 +47,11 @@ type Transactions interface {
 
 type TransactionsDB struct{ SalesDB }
 
-func (d TransactionsDB) Sales(c context.Context, b int64, o []int64, p int64) ([]Sale, error) {
-	return d.List(c, b, o, p)
+func (d TransactionsDB) Sales(c context.Context, b int64, o []int64, limit, offset int64) ([]Sale, error) {
+	return d.List(c, b, o, limit, offset)
+}
+func (d TransactionsDB) Sale(c context.Context, b int64, o []int64, id int64) (*Sale, error) {
+	return d.Find(c, b, o, id)
 }
 func (d TransactionsDB) SaleLines(c context.Context, id int64) ([]SaleLine, error) {
 	return d.Lines(c, id)
