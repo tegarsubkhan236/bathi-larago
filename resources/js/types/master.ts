@@ -22,3 +22,4 @@ export type MasterCategory = {
     name: string;
     code: string;
 };
+export type MenuStockItem = { id: number; outletId: number; name: string; unit: string };

@@ -5,7 +5,7 @@ import DeleteAction from '../../components/DeleteAction';
 import RecordForm from '../../components/master/RecordForm';
 import RecordDetailsSection from '../../components/master/RecordDetailsSection';
 import { masterFieldDisplay, masterFieldLabel as label, masterFieldValue } from '../../lib/masterFields';
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, usePage } from '@inertiajs/react';
 import WorkspaceLayout from '../../layouts/WorkspaceLayout';
 import type { Workspace } from '../../types/workspace';
 import {
@@ -63,6 +63,7 @@ export default function MasterIndex({
     available,
     workspace,
 }: Props) {
+    const { flash } = usePage();
     const group = masterGroupOf(kind);
     const tables = (outletId > 0 ? outletMasterTables : masterGroups[group]).filter((name) => available.includes(name));
     const base = `/master/${table}`;
@@ -76,7 +77,12 @@ export default function MasterIndex({
     const editMode = mode === 'edit';
     const formMode = mode === 'create' || editMode;
     const divisionCatalog = outletId === 0 && businessId > 0;
-    const productChild = table === 'ms_item_variants' || table === 'ms_variant_prices';
+    const productChild = [
+        'ms_item_variants',
+        'ms_variant_prices',
+        'ms_modifier_groups',
+        'ms_modifier_options',
+    ].includes(table);
     const divisionProduct = table === 'ms_items' && divisionCatalog;
     const pageTitle = divisionProduct
         ? {
@@ -136,10 +142,26 @@ export default function MasterIndex({
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
+                        {mode === 'index' &&
+                            canEdit &&
+                            table === 'ms_items' &&
+                            kind === 'food_beverage' &&
+                            businessId > 0 && (
+                                <Link
+                                    href={`/menus/create?business_id=${businessId}${outletId ? `&outlet_id=${outletId}` : ''}`}
+                                    className="rounded-lg bg-work-accent px-4 py-2 text-sm font-semibold text-work-night"
+                                >
+                                    Tambah menu
+                                </Link>
+                            )}
                         {mode === 'index' && canEdit && (
                             <Link
                                 href={`${base}/create?${context}`}
-                                className="rounded-lg bg-work-accent px-4 py-2 text-sm font-semibold text-work-night"
+                                className={
+                                    table === 'ms_items' && kind === 'food_beverage' && businessId > 0
+                                        ? 'rounded-lg border border-work-line bg-white px-4 py-2 text-sm font-semibold text-work-forest'
+                                        : 'rounded-lg bg-work-accent px-4 py-2 text-sm font-semibold text-work-night'
+                                }
                             >
                                 Tambah {title}
                             </Link>
@@ -169,6 +191,11 @@ export default function MasterIndex({
                     </BackLink>
                 )}
                 <ValidationErrors />
+                {typeof flash?.menuSuccess === 'string' && (
+                    <p role="status" className="text-sm font-semibold text-work-forest">
+                        {flash.menuSuccess}
+                    </p>
+                )}
                 {mode === 'index' && (
                     <>
                         <Form key={search} action={base} method="get" className="flex flex-wrap items-end gap-2">
@@ -277,6 +304,7 @@ export default function MasterIndex({
                 )}
                 {formMode && (
                     <RecordForm
+                        table={table}
                         title={title}
                         editMode={editMode}
                         action={editMode ? recordURL : base}
