@@ -42,6 +42,28 @@ export type CheckoutProduct = StockChoice & {
 
 export type PriceTier = { minQuantity: string; amount: string };
 
+export type Sale = {
+    id: number;
+    code: string;
+    invoice: string | null;
+    outlet: string;
+    channel: string;
+    ordered: string;
+    status: string;
+    total: string;
+};
+
+export type SaleLine = {
+    name: string;
+    variant: string | null;
+    quantity: string;
+    unitPrice: string;
+    extras: string | null;
+    total: string;
+};
+
+export type SalePayment = { method: string; amount: string };
+
 export type OperationColumn = {
     label: string;
     kind?: 'money' | 'number' | 'time' | 'status';

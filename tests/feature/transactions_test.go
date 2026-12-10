@@ -10,6 +10,7 @@ import (
 	"app/tests"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 )
 
 func TestTransactionsShowScopedSalesAndPayments(t *testing.T) {
@@ -26,17 +27,23 @@ func TestTransactionsShowScopedSalesAndPayments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := fmt.Sprintf("/transactions?business_id=%d&sale_id=%d", division, sale)
-	client.ActingAs(&super).Get(path).AssertInertia("Transactions/Index").
+	client.ActingAs(&super).Get(fmt.Sprintf("/transactions?business_id=%d", division)).AssertInertia("Transactions/Index").
 		AssertProp("sales.0.code", "DEMO-FNB-001").
-		AssertProp("selected.total", "38000.00").
+		AssertPropMissing("hasNext")
+	client.ActingAs(&super).Get(fmt.Sprintf("/transactions/sales?business_id=%d", division)).AssertInertia("Transactions/Sales/Index").
+		AssertProp("sales.0.code", "DEMO-FNB-001").
+		AssertProp("page", 1).
+		AssertProp("hasNext", false)
+	client.ActingAs(&super).Get(fmt.Sprintf("/transactions/sales/%d?business_id=%d", sale, division)).AssertInertia("Transactions/Sales/Show").
+		AssertProp("sale.code", "DEMO-FNB-001").
+		AssertProp("sale.total", "38000.00").
 		AssertProp("lines.0.extras", "Extra Shot").
 		AssertProp("payments.0.method", "CASH")
 	other, err := db.SelectOne[int64](ctx, "SELECT id FROM tr_sales_orders WHERE order_code=?", "DEMO-VAPE-001")
 	if err != nil {
 		t.Fatal(err)
 	}
-	client.ActingAs(&super).Get(fmt.Sprintf("/transactions?business_id=%d&sale_id=%d", division, other)).AssertNotFound()
+	client.ActingAs(&super).Get(fmt.Sprintf("/transactions/sales/%d?business_id=%d", other, division)).AssertNotFound()
 	for _, module := range []string{"payments", "transfer-receipts", "shifts", "cash", "refunds", "supplier-returns", "purchases", "receipts", "transfers", "adjustments", "movements", "balances"} {
 		client.ActingAs(&super).Get(fmt.Sprintf("/transactions?business_id=%d&module=%s", division, module)).AssertInertia("Transactions/Operations").AssertProp("module", module)
 	}
@@ -62,6 +69,40 @@ func TestTransactionsShowScopedSalesAndPayments(t *testing.T) {
 		AssertProp("stockItems.0.code", "DEMO-WATER").
 		AssertProp("stockItems.0.barcode", "8990000000600").
 		AssertProp("stockItems.0.category", "Minuman Kemasan")
+}
+
+func TestSalesPageKeepsRecentSalesAndHistoryPaginates(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("fixture-accounts")
+	client.Seed("fixture-pos")
+	super := testUser(t, client, models.SuperAdmin, true)
+	ctx := client.Context()
+	division, err := db.SelectOne[int64](ctx, "SELECT id FROM ms_divisions WHERE code=?", "FNB")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 30 {
+		if _, err := db.Exec(ctx, `INSERT INTO tr_sales_orders (outlet_id,division_id,order_code,channel_code,ordered_at,status)
+ SELECT outlet_id,division_id,?,channel_code,ordered_at + INTERVAL ? MINUTE,status FROM tr_sales_orders WHERE order_code='DEMO-FNB-001'`,
+			fmt.Sprintf("HISTORY-%02d", i), i+1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	client.ActingAs(&super).Get(fmt.Sprintf("/transactions?business_id=%d", division)).AssertInertia("Transactions/Index").
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("sales", 5).Etc() }).
+		AssertProp("sales.0.code", "HISTORY-29")
+	client.ActingAs(&super).Get(fmt.Sprintf("/transactions/sales?business_id=%d", division)).AssertInertia("Transactions/Sales/Index").
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("sales", 25).Etc() }).
+		AssertProp("hasNext", true)
+	client.ActingAs(&super).Get(fmt.Sprintf("/transactions/sales?business_id=%d&page=2", division)).AssertInertia("Transactions/Sales/Index").
+		AssertProp("sales.5.code", "DEMO-FNB-001").
+		AssertProp("hasNext", false)
+	cashier, err := model.Query[models.User]().Where("email", "=", "cashier@bathi.test").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.ActingAs(&cashier).Get("/transactions/sales").AssertInertia("Transactions/Sales/Index").
+		AssertProp("sales.0.code", "HISTORY-29")
 }
 
 func TestShiftListReturnsTableColumns(t *testing.T) {

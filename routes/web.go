@@ -26,6 +26,7 @@ import (
 	"app/handlers/returns"
 	"app/handlers/rolepermissions"
 	"app/handlers/roles"
+	"app/handlers/sales"
 	"app/handlers/sessions"
 	"app/handlers/staff"
 	"app/handlers/stockcounts"
@@ -46,6 +47,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
 		route.Get("/transactions", transactions.Index).Name("transactions.index")
+		route.Get("/transactions/sales", sales.Index).Name("transactions.sales.index")
+		route.Get("/transactions/sales/{sale}", sales.Show)
 		route.Post("/transactions/cash-movements", cashmovements.Store)
 		route.Post("/transactions/checkouts", checkouts.Store)
 		route.Post("/transactions/refunds", refunds.Store)
