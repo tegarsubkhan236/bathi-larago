@@ -41,3 +41,17 @@ export type CheckoutProduct = StockChoice & {
 };
 
 export type PriceTier = { minQuantity: string; amount: string };
+
+export type OperationColumn = {
+    label: string;
+    kind?: 'money' | 'number' | 'time' | 'status';
+};
+
+export type OperationRow = { cells: (string | null)[] };
+
+export type StockRecord = {
+    reference: string;
+    subject: string;
+    detail: string;
+    status: string;
+};

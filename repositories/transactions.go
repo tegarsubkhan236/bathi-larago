@@ -14,7 +14,7 @@ type Transactions interface {
 	SaleLines(context.Context, int64) ([]SaleLine, error)
 	SalePayments(context.Context, int64) ([]SalePayment, error)
 	Operation(string) (OperationView, bool)
-	Operations(context.Context, string, int64, []int64, int64) ([]Operation, error)
+	Operations(context.Context, string, int64, []int64, int64) ([]OperationRow, error)
 	StockBalances(context.Context, StockReportFilter) ([]Operation, error)
 	StockMovements(context.Context, StockReportFilter) ([]Operation, error)
 	StockReportLocations(context.Context, int64, []int64) ([]StockChoice, error)
@@ -59,7 +59,7 @@ func (TransactionsDB) Operation(module string) (OperationView, bool) {
 	v, ok := OperationViews[module]
 	return v, ok
 }
-func (TransactionsDB) Operations(c context.Context, m string, b int64, o []int64, p int64) ([]Operation, error) {
+func (TransactionsDB) Operations(c context.Context, m string, b int64, o []int64, p int64) ([]OperationRow, error) {
 	view, ok := OperationViews[m]
 	if !ok {
 		return nil, errors.New("unknown operation module: " + m)
