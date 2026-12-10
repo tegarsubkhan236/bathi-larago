@@ -74,7 +74,7 @@ export default function MenuForm({
                 name: variant.name,
                 prices: pricesOf(variant),
                 ingredients: variant.ingredients
-                    .filter((row) => row.stockItemId > 0)
+                    .filter((row) => row.stockItemId !== 0)
                     .map(({ stockItemId, quantity }) => ({ stockItemId, quantity })),
             })),
         }));
