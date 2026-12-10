@@ -17,6 +17,7 @@ import (
 	"app/handlers/dashboard"
 	"app/handlers/loginotps"
 	"app/handlers/master"
+	"app/handlers/menus"
 	"app/handlers/outlets"
 	"app/handlers/passwordsessions"
 	"app/handlers/purchasereceipts"
@@ -67,6 +68,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/outlets", outlets.Store)
 		route.Post("/staff", staff.Store)
 		route.Get("/roles", roles.Index).Name("roles.index")
+		route.Get("/menus/create", menus.Create)
+		route.Post("/menus", menus.Store)
 		route.Get("/master/{table}", master.Index).Name("master.index")
 		route.Get("/master/{table}/create", master.Create)
 		route.Get("/master/{table}/{id}", master.Show)

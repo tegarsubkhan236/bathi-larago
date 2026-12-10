@@ -29,6 +29,8 @@ type MasterTarget struct {
 }
 type Master interface {
 	UpdateRecipe(context.Context, *models.User, int64, RecipeInput) error
+	MenuForm(context.Context, *models.User, int64, int64) (map[string]any, error)
+	CreateMenu(context.Context, *models.User, MenuInput) (*MasterTarget, error)
 	Index(context.Context, *models.User, string, MasterQuery) (map[string]any, error)
 	Detail(context.Context, *models.User, string, int64, string, MasterQuery) (map[string]any, error)
 	Save(context.Context, *models.User, string, string, MasterInput, bool) (*MasterTarget, error)
