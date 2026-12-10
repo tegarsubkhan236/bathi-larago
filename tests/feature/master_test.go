@@ -366,7 +366,7 @@ func TestOutletMasterNavigationAndCatalogUseTheSelectedOutlet(t *testing.T) {
 	client.ActingAs(&super).Put(path, url.Values{
 		"business_id": idValue(division), "outlet_id": idValue(rice.ID), "values[name]": {"Nasi Goreng Spesial"},
 	}).AssertInertia("Master/Index").AssertProp("row.name", "Nasi Goreng Spesial")
-	client.ActingAs(&super).Get("/master/ms_modifier_groups"+query).AssertNotFound()
+	client.ActingAs(&super).Get("/master/ms_modifier_groups" + query).AssertNotFound()
 
 	client.ActingAs(&super).Post("/master/ms_stock_locations", url.Values{
 		"business_id": idValue(division), "outlet_id": idValue(rice.ID),
@@ -506,4 +506,28 @@ func TestRetailProductLinksOneStockItemAndSells(t *testing.T) {
 		"channel": {"WALK_IN"}, "quantity": {"2"}, "method": {"CASH"}, "tendered": {"20000"},
 	}).AssertInertia("Transactions/Index")
 	client.AssertDatabaseHas("tr_stock_movements", db.Values{"location_id": row.LocationID, "stock_item_id": row.StockItemID, "source_type": "SALE", "quantity_delta": "-2.000000"})
+}
+
+func TestMasterRowsCarryReferencedNamesInsteadOfIDs(t *testing.T) {
+	client := tests.New(t)
+	super := testUser(t, client, models.SuperAdmin, true)
+	business, outlets := outletFixture(t, client, "Cafe", 1)
+	outlet := outlets[0]
+	scope := fmt.Sprintf("business_id=%d&outlet_id=%d", business.ID, outlet.ID)
+	client.ActingAs(&super).Post("/master/ms_categories", url.Values{
+		"business_id": idValue(business.ID), "outlet_id": idValue(outlet.ID),
+		"values[code]": {"FOOD"}, "values[name]": {"Makanan"},
+	}).AssertInertia("Master/Index")
+	var category int64
+	if err := db.From(client.Context()).QueryRowContext(client.Context(), "SELECT id FROM ms_categories WHERE code='FOOD'").Scan(&category); err != nil {
+		t.Fatal(err)
+	}
+	client.ActingAs(&super).Post("/master/ms_items", url.Values{
+		"business_id": idValue(business.ID), "outlet_id": idValue(outlet.ID),
+		"values[code]": {"NASI"}, "values[name]": {"Nasi goreng"}, "values[kind]": {"MENU"},
+		"values[category_id]": idValue(category),
+	}).AssertInertia("Master/Index").AssertProp("row.category_id_label", "Makanan").AssertProp("row.outlet_id_label", outlet.Name)
+	client.ActingAs(&super).Get("/master/ms_items?"+scope).
+		AssertInertia("Master/Index").
+		AssertProp("rows.0.category_id_label", "Makanan")
 }

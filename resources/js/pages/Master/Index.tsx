@@ -4,7 +4,7 @@ import ActionLink from '../../components/ActionLink';
 import DeleteAction from '../../components/DeleteAction';
 import RecordForm from '../../components/master/RecordForm';
 import RecordDetailsSection from '../../components/master/RecordDetailsSection';
-import { masterFieldDisplay, masterFieldLabel as label, masterFieldValue } from '../../lib/masterFields';
+import { masterCellValue, masterFieldLabel as label, masterFieldValue } from '../../lib/masterFields';
 import { Form, Link, usePage } from '@inertiajs/react';
 import WorkspaceLayout from '../../layouts/WorkspaceLayout';
 import type { Workspace } from '../../types/workspace';
@@ -261,7 +261,7 @@ export default function MasterIndex({
                                                         key={column.name}
                                                         className="max-w-56 wrap-break-word whitespace-normal px-4 py-3"
                                                     >
-                                                        {masterFieldDisplay(column.name, item[column.name])}
+                                                        {masterCellValue(item, column.name)}
                                                     </td>
                                                 ))}
                                             <td className="px-4 py-3">
@@ -347,7 +347,7 @@ export default function MasterIndex({
                                                         {label(column.name)}
                                                     </dt>
                                                     <dd className="break-words text-sm font-semibold">
-                                                        {masterFieldDisplay(column.name, row[column.name])}
+                                                        {masterCellValue(row, column.name)}
                                                     </dd>
                                                 </div>
                                             ))}

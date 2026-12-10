@@ -205,6 +205,10 @@ func (s *masterService) Index(ctx context.Context, user *models.User, table stri
 	if end > len(visible) {
 		end = len(visible)
 	}
+	pageRows := visible[start:end]
+	if err := s.addLabels(ctx, cols, pageRows); err != nil {
+		return nil, err
+	}
 	available, err := s.availableParents(ctx, user, query.BusinessID, query.OutletID)
 	if err != nil {
 		return nil, err
@@ -213,7 +217,32 @@ func (s *masterService) Index(ctx context.Context, user *models.User, table stri
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"table": table, "title": res.label, "columns": cols, "rows": visible[start:end], "businessId": query.BusinessID, "outletId": query.OutletID, "kind": kind, "search": query.Search, "page": page, "total": len(visible), "available": available, "workspace": workspace, "mode": "index"}, nil
+	return map[string]any{"table": table, "title": res.label, "columns": cols, "rows": pageRows, "businessId": query.BusinessID, "outletId": query.OutletID, "kind": kind, "search": query.Search, "page": page, "total": len(visible), "available": available, "workspace": workspace, "mode": "index"}, nil
+}
+
+// addLabels stores the name of each referenced record under "<column>_label" so pages never show raw ids.
+func (s *masterService) addLabels(ctx context.Context, cols []repositories.MasterColumn, rows []map[string]any) error {
+	for _, col := range cols {
+		if col.Reference == "" || col.Name == "business_id" || col.Name == "division_id" {
+			continue
+		}
+		ids := []int64{}
+		for _, row := range rows {
+			if id, ok := numeric(row[col.Name]); ok {
+				ids = append(ids, id)
+			}
+		}
+		names, err := s.store.Labels(ctx, col.Reference, ids)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			if id, ok := numeric(row[col.Name]); ok {
+				row[col.Name+"_label"] = names[id]
+			}
+		}
+	}
+	return nil
 }
 
 func (s *masterService) resolveKind(ctx context.Context, businessID int64, requested string) (string, error) {
@@ -315,6 +344,11 @@ func (s *masterService) Detail(ctx context.Context, user *models.User, table str
 					}
 				}
 			}
+		}
+	}
+	if row != nil {
+		if err := s.addLabels(ctx, cols, []map[string]any{row}); err != nil {
+			return nil, err
 		}
 	}
 	workspace, err := s.dashboard.View(ctx, user, query.BusinessID)
