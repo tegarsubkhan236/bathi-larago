@@ -46,7 +46,7 @@ Tabel `migrations` memakai nama bawaan framework.
 | `ms_item_variants` | Varian/SKU. Memuat `sku`, satu `barcode`, `track_stock`, dan `active`. SKU, barcode, dan `external_variant_id` unik per outlet | Outlet |
 | `ms_stock_items` | Barang persediaan (bahan atau barang retail) dan satuan dasarnya. `code` + `base_unit_code` menjadi kunci pencocokan transfer antar-outlet | Outlet |
 | `ms_variant_components` | Menghubungkan varian ke barang persediaan: `qty_per_sale`. Satu komponen untuk retail; beberapa komponen untuk resep F&B. Varian dan barang harus se-outlet | Outlet |
-| `ms_modifier_groups`, `ms_modifier_options` | Modifier per varian (`min_choices`, `max_choices`, `price_delta`) | Outlet (lewat varian) |
+| `ms_modifier_groups`, `ms_modifier_options` | Modifier per varian (`min_choices`, `max_choices`, `price_delta`). Opsi boleh memakai satu barang stok (`stock_item_id`, `qty_per_sale`). Dikelola dari halaman produk dan form Tambah menu, tidak ada menu Data master sendiri | Outlet (lewat varian) |
 | `ms_variant_prices` | Harga per outlet, kanal, jumlah minimum beli (`min_quantity`, bawaan 1) dan periode (`valid_from`, `valid_until`). Harga dasar memakai `min_quantity` 1; baris dengan jumlah lebih besar adalah harga bertingkat (grosir). Varian yang punya harga aktif untuk kanal itu bisa dijual | Divisi + outlet |
 | `ms_stock_locations` | Lokasi stok. `kind`: `STORAGE`, `RETAIL`, `KITCHEN`, `QUARANTINE`. Satu lokasi milik satu divisi dan satu outlet | Divisi + outlet |
 | `ms_cash_registers` | Mesin/kasir | Divisi + outlet |
@@ -125,7 +125,7 @@ Setiap alur menulis dokumen dan ledger dalam **satu transaksi database** (`db.Tr
 1. Kunci mesin kas (aktif, outlet dan divisi cocok), shift berstatus `OPEN` pada mesin itu, dan lokasi stok (aktif, bukan `QUARANTINE`).
 2. Buat `tr_sales_orders` langsung berstatus `COMPLETED` dengan `created_shift_id`. Tidak ada tahap `DRAFT` dalam alur aplikasi.
 3. Untuk tiap baris: ambil harga aktif untuk kanal dan jumlah baris itu: tingkat dengan `min_quantity` terbesar yang tercapai oleh jumlah baris, dan di dalam tingkat itu `valid_from` terbaru. Tingkat dihitung per baris keranjang, bukan gabungan baris. (`WALK_IN`, `DINE_IN`, `TAKEAWAY`, `DELIVERY`) dari `ms_variant_prices`. Varian dan harga harus milik outlet mesin kas dan varian harus aktif. Simpan snapshot. Validasi modifier terhadap `min_choices`/`max_choices`.
-4. Jika `track_stock`, saldo tiap komponen di lokasi itu harus mencukupi `qty_per_sale × jumlah`, lalu tulis `SALE` negatif per komponen. Menu F&B memotong bahan lewat komponen; modifier tidak memotong bahan.
+4. Jika `track_stock`, saldo tiap komponen di lokasi itu harus mencukupi `qty_per_sale × jumlah`, lalu tulis `SALE` negatif per komponen. Menu F&B memotong bahan lewat komponen. Opsi modifier yang terhubung ke barang stok ikut dipotong (`qty_per_sale × jumlah`, tanpa melihat `track_stock`); kebutuhan resep dan modifier dijumlah per barang stok, dicek bersama, dan ditulis sebagai satu baris `SALE` per barang stok. Retur yang mengembalikan stok (retail) mengembalikan semua baris `SALE` itu secara proporsional.
 5. Total dihitung dari baris. Untuk `CASH`, `tendered` harus ≥ total. Untuk `QRIS`, referensi wajib.
 6. Buat `tr_payments` dengan `idempotency_key` (`POS-<kode>` atau `QRIS-<sha256 referensi>`) dan `cashier_shift_id`. Duplikat memunculkan galat duplikat yang diterjemahkan menjadi pesan penjualan belum tersimpan.
 
@@ -191,4 +191,4 @@ Satu dokumen `tr_stock_adjustments` (`POSTED`) per lokasi. Untuk tiap barang, se
 
 ## Belum tersedia
 
-Tiket dapur, meja dan split bill, promosi dan pajak, pelanggan sebagai master, beberapa barcode per varian, resep berversi, pemotongan bahan dari modifier, pelacakan batch dan kedaluwarsa, buku utang/piutang, dan nota kredit formal. Lihat juga `pos_otim_kapabilitas_33_tabel.md`.
+Tiket dapur, meja dan split bill, promosi dan pajak, pelanggan sebagai master, beberapa barcode per varian, resep berversi, pelacakan batch dan kedaluwarsa, buku utang/piutang, dan nota kredit formal. Lihat juga `pos_otim_kapabilitas_33_tabel.md`.

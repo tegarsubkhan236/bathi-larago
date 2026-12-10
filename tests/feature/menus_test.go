@@ -159,13 +159,4 @@ func TestMasterFormsGenerateCodesAndSavePricesForSeveralChannels(t *testing.T) {
 		t.Fatalf("prices = %d, err = %v", count, err)
 	}
 	price("DINE_IN,BOGUS").AssertStatus(422)
-
-	client.ActingAs(&super).Post("/master/ms_modifier_groups", with(url.Values{"values[variant_id]": idValue(variant), "values[name]": {"Level pedas"}})).AssertInertia("Master/Index")
-	group, err := db.SelectOne[int64](ctx, "SELECT id FROM ms_modifier_groups WHERE variant_id=?", variant)
-	if err != nil {
-		t.Fatal(err)
-	}
-	client.ActingAs(&super).Get(fmt.Sprintf("/master/ms_modifier_options/create?business_id=%d&outlet_id=%d&group_id=%d", business.ID, outlet.ID, group)).AssertInertia("Master/Index").AssertProp("mode", "create")
-	client.ActingAs(&super).Post("/master/ms_modifier_options", with(url.Values{"values[group_id]": idValue(group), "values[name]": {"Pedas"}, "values[price_delta]": {"2000"}})).AssertInertia("Master/Index")
-	client.AssertDatabaseHas("ms_modifier_options", db.Values{"group_id": group, "name": "Pedas"})
 }

@@ -366,7 +366,7 @@ func TestOutletMasterNavigationAndCatalogUseTheSelectedOutlet(t *testing.T) {
 	client.ActingAs(&super).Put(path, url.Values{
 		"business_id": idValue(division), "outlet_id": idValue(rice.ID), "values[name]": {"Nasi Goreng Spesial"},
 	}).AssertInertia("Master/Index").AssertProp("row.name", "Nasi Goreng Spesial")
-	client.ActingAs(&super).Get("/master/ms_modifier_groups"+query).AssertInertia("Master/Index").AssertProp("total", 0)
+	client.ActingAs(&super).Get("/master/ms_modifier_groups"+query).AssertNotFound()
 
 	client.ActingAs(&super).Post("/master/ms_stock_locations", url.Values{
 		"business_id": idValue(division), "outlet_id": idValue(rice.ID),

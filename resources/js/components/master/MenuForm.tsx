@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { useRef, useState, type FormEvent } from 'react';
 import type { MasterCategory, MenuStockItem } from '../../types/master';
 import type { NavigationOutlet } from '../../types/workspace';
+import ModifierGroupsEditor, { modifierPayload, type ModifierGroupDraft } from './ModifierGroupsEditor';
 
 const field = 'min-h-10 min-w-0 rounded-lg border border-work-line bg-white px-3';
 const channels = [
@@ -18,6 +19,7 @@ type Variant = {
     price: string;
     channelPrices: Record<string, string>;
     ingredients: Ingredient[];
+    modifiers: ModifierGroupDraft[];
 };
 
 export default function MenuForm({
@@ -34,7 +36,14 @@ export default function MenuForm({
     stockItems: MenuStockItem[];
 }) {
     const keys = useRef(1);
-    const blank = (): Variant => ({ key: keys.current++, name: '', price: '', channelPrices: {}, ingredients: [] });
+    const blank = (): Variant => ({
+        key: keys.current++,
+        name: '',
+        price: '',
+        channelPrices: {},
+        ingredients: [],
+        modifiers: [],
+    });
     const [outlet, setOutlet] = useState(outletId || (outlets.length === 1 ? outlets[0].id : 0));
     const [newCategory, setNewCategory] = useState(false);
     const [perChannel, setPerChannel] = useState(false);
@@ -67,7 +76,13 @@ export default function MenuForm({
             new_category: newCategory ? data.new_category : '',
             new_stock_items: newStock
                 .filter((item) =>
-                    variants.some((variant) => variant.ingredients.some((row) => row.stockItemId === item.id)),
+                    variants.some(
+                        (variant) =>
+                            variant.ingredients.some((row) => row.stockItemId === item.id) ||
+                            variant.modifiers.some((group) =>
+                                group.options.some((option) => option.stockItemId === item.id),
+                            ),
+                    ),
                 )
                 .map((item) => ({ ref: item.id, name: item.name, unit: item.unit })),
             variants: variants.map((variant) => ({
@@ -76,6 +91,7 @@ export default function MenuForm({
                 ingredients: variant.ingredients
                     .filter((row) => row.stockItemId !== 0)
                     .map(({ stockItemId, quantity }) => ({ stockItemId, quantity })),
+                modifiers: modifierPayload(variant.modifiers),
             })),
         }));
         form.post('/menus');
@@ -94,7 +110,9 @@ export default function MenuForm({
                             onChange={(event) => {
                                 setOutlet(Number(event.target.value));
                                 form.setData('category_id', '');
-                                setVariants(variants.map((variant) => ({ ...variant, ingredients: [] })));
+                                setVariants(
+                                    variants.map((variant) => ({ ...variant, ingredients: [], modifiers: [] })),
+                                );
                                 setNewStock([]);
                             }}
                             className={field}
@@ -308,6 +326,57 @@ export default function MenuForm({
                                     : undefined
                             }
                         />
+                    ))
+                )}
+            </section>
+
+            <section className="space-y-4 rounded-xl border border-work-line bg-work-paper p-5">
+                <div>
+                    <h2 className="text-xl font-semibold">Pilihan tambahan (opsional)</h2>
+                    <p className="mt-1 text-sm text-work-muted">
+                        Pilihan yang ditanyakan kasir, misalnya level gula atau topping. Jika pilihan memakai bahan
+                        stok, isi jumlahnya agar stok ikut berkurang saat terjual.
+                    </p>
+                </div>
+                {!outlet ? (
+                    <p className="text-sm text-work-muted">Pilih outlet untuk mengisi pilihan tambahan.</p>
+                ) : (
+                    variants.map((variant, index) => (
+                        <div key={variant.key} className="space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                {!single && (
+                                    <h3 className="text-sm font-semibold">
+                                        Untuk {variant.name || `ukuran ${index + 1}`}
+                                    </h3>
+                                )}
+                                {index > 0 && variants[0].modifiers.length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            change(variant.key, {
+                                                modifiers: variants[0].modifiers.map((group) => ({
+                                                    ...group,
+                                                    key: keys.current++,
+                                                    options: group.options.map((option) => ({
+                                                        ...option,
+                                                        key: keys.current++,
+                                                    })),
+                                                })),
+                                            })
+                                        }
+                                        className="text-sm font-semibold text-work-forest underline"
+                                    >
+                                        Salin dari ukuran pertama
+                                    </button>
+                                )}
+                            </div>
+                            <ModifierGroupsEditor
+                                groups={variant.modifiers}
+                                stockItems={outletStock}
+                                nextKey={() => keys.current++}
+                                onChange={(modifiers) => change(variant.key, { modifiers })}
+                            />
+                        </div>
                     ))
                 )}
             </section>

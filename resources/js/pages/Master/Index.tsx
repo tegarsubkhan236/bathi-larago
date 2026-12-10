@@ -20,7 +20,7 @@ import ProductDetail from '../../components/master/ProductDetail';
 import MasterMappingNavigation from '../../components/master/MasterMappingNavigation';
 import ManagementNavigation from '../../components/ManagementNavigation';
 
-import type { Column, RecordRow, DetailSection, RecipeData, MasterCategory } from '../../types/master';
+import type { Column, RecordRow, DetailSection, RecipeData, MasterCategory, ModifierGroup } from '../../types/master';
 type Props = {
     table: string;
     title: string;
@@ -31,6 +31,7 @@ type Props = {
     categoryName?: string;
     categories?: MasterCategory[] | null;
     recipe?: RecipeData | null;
+    modifiers?: ModifierGroup[] | null;
     businessId: number;
     outletId: number;
     kind: BusinessKind;
@@ -53,6 +54,7 @@ export default function MasterIndex({
     categoryName = '',
     categories,
     recipe,
+    modifiers,
     businessId,
     outletId,
     kind,
@@ -77,12 +79,7 @@ export default function MasterIndex({
     const editMode = mode === 'edit';
     const formMode = mode === 'create' || editMode;
     const divisionCatalog = outletId === 0 && businessId > 0;
-    const productChild = [
-        'ms_item_variants',
-        'ms_variant_prices',
-        'ms_modifier_groups',
-        'ms_modifier_options',
-    ].includes(table);
+    const productChild = ['ms_item_variants', 'ms_variant_prices'].includes(table);
     const divisionProduct = table === 'ms_items' && divisionCatalog;
     const pageTitle = divisionProduct
         ? {
@@ -326,6 +323,7 @@ export default function MasterIndex({
                                 categoryName={categoryName}
                                 businessId={businessId}
                                 recipe={recipe}
+                                modifiers={modifiers}
                                 outletId={outletId}
                                 editURL={canEdit ? `${recordURL}/edit?${context}` : undefined}
                             />

@@ -30,6 +30,7 @@ type MasterTarget struct {
 }
 type Master interface {
 	UpdateRecipe(context.Context, *models.User, int64, RecipeInput) error
+	UpdateModifiers(context.Context, *models.User, int64, ModifierInput) error
 	MenuForm(context.Context, *models.User, int64, int64) (map[string]any, error)
 	CreateMenu(context.Context, *models.User, MenuInput) (*MasterTarget, error)
 	Index(context.Context, *models.User, string, MasterQuery) (map[string]any, error)
@@ -52,32 +53,29 @@ type resource struct {
 }
 
 var resources = map[string]resource{
-	"ms_suppliers":        {"Pemasok", "supplier.manage"},
-	"ms_categories":       {"Kategori", "catalog.manage"},
-	"ms_items":            {"Produk", "catalog.manage"},
-	"ms_item_variants":    {"Varian", "catalog.manage"},
-	"ms_stock_items":      {"Barang stok", "catalog.manage"},
-	"ms_modifier_groups":  {"Grup modifier", "catalog.manage"},
-	"ms_modifier_options": {"Pilihan modifier", "catalog.manage"},
-	"ms_variant_prices":   {"Harga varian", "price.manage"},
-	"ms_stock_locations":  {"Lokasi stok", "stock.adjust"},
-	"ms_cash_registers":   {"Mesin kas", "cash_register.manage"},
+	"ms_suppliers":       {"Pemasok", "supplier.manage"},
+	"ms_categories":      {"Kategori", "catalog.manage"},
+	"ms_items":           {"Produk", "catalog.manage"},
+	"ms_item_variants":   {"Varian", "catalog.manage"},
+	"ms_stock_items":     {"Barang stok", "catalog.manage"},
+	"ms_variant_prices":  {"Harga varian", "price.manage"},
+	"ms_stock_locations": {"Lokasi stok", "stock.adjust"},
+	"ms_cash_registers":  {"Mesin kas", "cash_register.manage"},
 }
 
 var parentTables = map[string]bool{
 	"ms_suppliers": true, "ms_categories": true,
 	"ms_items": true, "ms_stock_items": true, "ms_stock_locations": true,
-	"ms_cash_registers": true, "ms_modifier_groups": true,
+	"ms_cash_registers": true,
 }
 
 // Children managed from their parent's detail page; they have no menu entry of their own.
-var editableChildren = map[string]bool{"ms_item_variants": true, "ms_variant_prices": true, "ms_modifier_options": true}
+var editableChildren = map[string]bool{"ms_item_variants": true, "ms_variant_prices": true}
 
 var childTables = map[string]map[string]string{
-	"ms_categories":      {"ms_items": "category_id"},
-	"ms_items":           {"ms_item_variants": "item_id"},
-	"ms_item_variants":   {"ms_modifier_groups": "variant_id", "ms_variant_prices": "variant_id"},
-	"ms_modifier_groups": {"ms_modifier_options": "group_id"},
+	"ms_categories":    {"ms_items": "category_id"},
+	"ms_items":         {"ms_item_variants": "item_id"},
+	"ms_item_variants": {"ms_variant_prices": "variant_id"},
 }
 
 type MasterInput struct {
@@ -154,9 +152,6 @@ func (s *masterService) Index(ctx context.Context, user *models.User, table stri
 	if err != nil {
 		return nil, ErrNotFound
 	}
-	if !tableForKind(table, kind) {
-		return nil, ErrNotFound
-	}
 	if err := s.authorizeOutlet(ctx, user, table, res, query.BusinessID, query.OutletID, false); err != nil {
 		return nil, err
 	}
@@ -210,7 +205,7 @@ func (s *masterService) Index(ctx context.Context, user *models.User, table stri
 	if end > len(visible) {
 		end = len(visible)
 	}
-	available, err := s.availableParents(ctx, user, kind, query.BusinessID, query.OutletID)
+	available, err := s.availableParents(ctx, user, query.BusinessID, query.OutletID)
 	if err != nil {
 		return nil, err
 	}
@@ -235,14 +230,6 @@ func (s *masterService) resolveKind(ctx context.Context, businessID int64, reque
 	return kind, nil
 }
 
-func tableForKind(table, kind string) bool {
-	switch table {
-	case "ms_modifier_groups":
-		return kind == "food_beverage"
-	}
-	return true
-}
-
 type detailSection struct {
 	Table string           `json:"table"`
 	Label string           `json:"label"`
@@ -258,9 +245,6 @@ func (s *masterService) Detail(ctx context.Context, user *models.User, table str
 	if err != nil {
 		return nil, ErrNotFound
 	}
-	if !tableForKind(table, kind) {
-		return nil, ErrNotFound
-	}
 	if err := s.authorizeOutlet(ctx, user, table, res, query.BusinessID, query.OutletID, mode != "show"); err != nil {
 		return nil, err
 	}
@@ -272,6 +256,7 @@ func (s *masterService) Detail(ctx context.Context, user *models.User, table str
 	sections := []detailSection{}
 	categoryName := ""
 	var recipe *repositories.RecipeData
+	var modifiers []repositories.ModifierGroup
 	if mode != "create" {
 		row, err = s.store.Find(ctx, table, cols, strconv.FormatInt(id, 10))
 		if err != nil {
@@ -318,6 +303,11 @@ func (s *masterService) Detail(ctx context.Context, user *models.User, table str
 						recipe = &data
 					}
 				}
+				if kind == models.FoodBeverage && row["kind"] == "MENU" {
+					if modifiers, err = s.store.Modifiers(ctx, id); err != nil {
+						return nil, err
+					}
+				}
 				if categoryID, ok := numeric(row["category_id"]); ok {
 					categoryName, err = s.store.CategoryName(ctx, categoryID)
 					if err != nil {
@@ -331,11 +321,11 @@ func (s *masterService) Detail(ctx context.Context, user *models.User, table str
 	if err != nil {
 		return nil, err
 	}
-	available, err := s.availableParents(ctx, user, kind, query.BusinessID, query.OutletID)
+	available, err := s.availableParents(ctx, user, query.BusinessID, query.OutletID)
 	if err != nil {
 		return nil, err
 	}
-	props := map[string]any{"table": table, "title": res.label, "columns": cols, "row": row, "sections": sections, "categoryName": categoryName, "recipe": recipe, "businessId": query.BusinessID, "outletId": query.OutletID, "kind": kind, "workspace": workspace, "available": available, "mode": mode, "rows": []map[string]any{}, "page": 1, "total": 0, "search": ""}
+	props := map[string]any{"table": table, "title": res.label, "columns": cols, "row": row, "sections": sections, "categoryName": categoryName, "recipe": recipe, "modifiers": modifiers, "businessId": query.BusinessID, "outletId": query.OutletID, "kind": kind, "workspace": workspace, "available": available, "mode": mode, "rows": []map[string]any{}, "page": 1, "total": 0, "search": ""}
 	if table == "ms_items" && (mode == "create" || mode == "edit") {
 		categories, err := s.store.Categories(ctx, query.BusinessID, query.OutletID)
 		if err != nil {
@@ -402,14 +392,14 @@ func (s *masterService) loadChildSections(ctx context.Context, user *models.User
 	return sections, nil
 }
 
-func (s *masterService) availableParents(ctx context.Context, user *models.User, kind string, businessID, outletID int64) ([]string, error) {
+func (s *masterService) availableParents(ctx context.Context, user *models.User, businessID, outletID int64) ([]string, error) {
 	super, err := s.authorization.IsSuperAdmin(ctx, user)
 	if err != nil {
 		return nil, err
 	}
 	available := []string{}
 	for name, res := range resources {
-		if !parentTables[name] || !tableForKind(name, kind) {
+		if !parentTables[name] {
 			continue
 		}
 		if outletID != 0 {
@@ -455,9 +445,6 @@ func (s *masterService) Save(ctx context.Context, user *models.User, table, key 
 	businessID := form.BusinessID
 	kind, err := s.resolveKind(ctx, businessID, form.Kind)
 	if err != nil {
-		return nil, ErrNotFound
-	}
-	if !tableForKind(table, kind) {
 		return nil, ErrNotFound
 	}
 	if err := s.authorizeOutlet(ctx, user, table, res, businessID, form.OutletID, true); err != nil {
@@ -627,7 +614,7 @@ func (s *masterService) Destroy(ctx context.Context, user *models.User, table, k
 		return nil, err
 	}
 	kind, err := s.resolveKind(ctx, query.BusinessID, query.Kind)
-	if err != nil || !tableForKind(table, kind) {
+	if err != nil {
 		return nil, ErrNotFound
 	}
 	if err := s.authorizeOutlet(ctx, user, table, res, query.BusinessID, query.OutletID, true); err != nil {

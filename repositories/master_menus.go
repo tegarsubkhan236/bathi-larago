@@ -29,6 +29,7 @@ type NewMenuVariant struct {
 	Code, Name  string
 	Prices      []MenuPrice
 	Ingredients []RecipeIngredient
+	Modifiers   []ModifierGroup
 }
 
 // NewMenu is a menu item with its variants, prices and recipe, saved together.
@@ -101,6 +102,9 @@ func (MasterDB) CreateMenu(ctx context.Context, menu NewMenu) (int64, error) {
 
 func lockMenuStockItems(ctx context.Context, menu NewMenu) error {
 	for _, variant := range menu.Variants {
+		if err := lockModifierStock(ctx, menu.OutletID, variant.Modifiers); err != nil {
+			return err
+		}
 		for _, ingredient := range variant.Ingredients {
 			if ingredient.StockItemID < 0 {
 				continue
@@ -156,6 +160,21 @@ func insertMenuVariant(ctx context.Context, menu NewMenu, itemID int64, variant 
 		if _, err := db.Exec(ctx, "INSERT INTO ms_variant_components(outlet_id,variant_id,stock_item_id,qty_per_sale) VALUES(?,?,?,?)",
 			menu.OutletID, variantID, stockID, ingredient.Quantity); err != nil {
 			return err
+		}
+	}
+	for _, group := range variant.Modifiers {
+		groupID, err := insertModifierGroup(ctx, variantID, group)
+		if err != nil {
+			return err
+		}
+		for _, option := range group.Options {
+			stockID := option.StockItemID
+			if stockID < 0 {
+				stockID = created[stockID]
+			}
+			if err := insertModifierOption(ctx, groupID, option, stockID); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
