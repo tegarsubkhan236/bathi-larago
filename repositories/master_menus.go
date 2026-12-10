@@ -160,3 +160,8 @@ func insertMenuVariant(ctx context.Context, menu NewMenu, itemID int64, variant 
 	}
 	return nil
 }
+
+// TakenVariantCodes lists the variant codes already used by one item.
+func (MasterDB) TakenVariantCodes(ctx context.Context, itemID int64) ([]string, error) {
+	return db.Select[string](ctx, "SELECT code FROM ms_item_variants WHERE item_id=?", itemID)
+}

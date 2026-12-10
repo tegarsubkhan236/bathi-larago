@@ -243,39 +243,94 @@ export default function ProductDetail({
                                     </div>
                                 </div>
 
-                                {groups.length > 0 && (
-                                    <div className="mt-5 border-t border-work-line pt-5">
+                                <div className="mt-5 border-t border-work-line pt-5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
                                         <h4 className="text-sm font-semibold">Pilihan tambahan</h4>
-                                        <div className="mt-2 grid gap-3 md:grid-cols-2">
-                                            {groups.map((group, groupIndex) => (
-                                                <div
-                                                    key={String(group.id ?? groupIndex)}
-                                                    className="rounded-lg border border-work-line p-3"
-                                                >
-                                                    <div className="font-semibold">{text(group.name)}</div>
-                                                    <p className="mt-1 text-xs text-work-muted">
-                                                        Pilih {text(group.min_choices)}–{text(group.max_choices)} opsi
-                                                    </p>
-                                                    <ul className="mt-3 space-y-2 text-sm">
-                                                        {childrenOf(group, 'ms_modifier_options').map(
-                                                            (option, optionIndex) => (
-                                                                <li
-                                                                    key={String(option.id ?? optionIndex)}
-                                                                    className="flex justify-between gap-3"
-                                                                >
-                                                                    <span>{text(option.name)}</span>
-                                                                    <span className="font-semibold">
-                                                                        +{money(option.price_delta)}
-                                                                    </span>
-                                                                </li>
-                                                            ),
-                                                        )}
-                                                    </ul>
-                                                </div>
-                                            ))}
-                                        </div>
+                                        {editURL && variant.id != null && (
+                                            <ActionLink
+                                                href={addURL('ms_modifier_groups', { variant_id: variant.id })}
+                                                icon="plus"
+                                            >
+                                                Tambah grup pilihan
+                                            </ActionLink>
+                                        )}
                                     </div>
-                                )}
+                                    {groups.length === 0 ? (
+                                        <p className="mt-2 text-sm text-work-muted">
+                                            Belum ada pilihan tambahan, misalnya gula atau topping.
+                                        </p>
+                                    ) : (
+                                        <div className="mt-2 overflow-x-auto rounded-lg border border-work-line">
+                                            <table className="w-full min-w-max text-left text-sm">
+                                                <thead className="bg-work-mist text-work-forest">
+                                                    <tr>
+                                                        <th scope="col" className="px-3 py-2">
+                                                            Grup
+                                                        </th>
+                                                        <th scope="col" className="px-3 py-2">
+                                                            Pilihan
+                                                        </th>
+                                                        <th scope="col" className="px-3 py-2 text-right">
+                                                            Tambahan harga
+                                                        </th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-work-line">
+                                                    {groups.flatMap((group, groupIndex) => {
+                                                        const options = childrenOf(group, 'ms_modifier_options');
+                                                        const label = (
+                                                            <>
+                                                                <div className="font-semibold">{text(group.name)}</div>
+                                                                <div className="text-xs text-work-muted">
+                                                                    Pilih {text(group.min_choices)}–
+                                                                    {text(group.max_choices)} opsi
+                                                                </div>
+                                                                {editURL && group.id != null && (
+                                                                    <ActionLink
+                                                                        href={addURL('ms_modifier_options', {
+                                                                            group_id: group.id,
+                                                                        })}
+                                                                        icon="plus"
+                                                                    >
+                                                                        Tambah pilihan
+                                                                    </ActionLink>
+                                                                )}
+                                                            </>
+                                                        );
+                                                        if (options.length === 0)
+                                                            return [
+                                                                <tr key={`g${groupIndex}`}>
+                                                                    <td className="px-3 py-2 align-top">{label}</td>
+                                                                    <td
+                                                                        className="px-3 py-2 text-work-muted"
+                                                                        colSpan={2}
+                                                                    >
+                                                                        Belum ada pilihan
+                                                                    </td>
+                                                                </tr>,
+                                                            ];
+                                                        return options.map((option, optionIndex) => (
+                                                            <tr key={`g${groupIndex}o${optionIndex}`}>
+                                                                {optionIndex === 0 && (
+                                                                    <td
+                                                                        rowSpan={options.length}
+                                                                        className="px-3 py-2 align-top"
+                                                                    >
+                                                                        {label}
+                                                                    </td>
+                                                                )}
+                                                                <td className="px-3 py-2">{text(option.name)}</td>
+                                                                <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                                                                    +{money(option.price_delta)}
+                                                                </td>
+                                                            </tr>
+                                                        ));
+                                                    })}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    )}
+                                </div>
                             </article>
                         );
                     })

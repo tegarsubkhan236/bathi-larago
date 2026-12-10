@@ -279,3 +279,62 @@ func (s *masterService) menuStockItems(ctx context.Context, input MenuInput, men
 	}
 	return refs, nil
 }
+
+var autoCodeTables = map[string]string{
+	"ms_items": "PRODUK", "ms_categories": "KATEGORI", "ms_stock_items": "BAHAN", "ms_item_variants": "VARIAN",
+}
+
+// fillCode generates a unique code from the name when a new row is saved without one.
+func (s *masterService) fillCode(ctx context.Context, table string, form *MasterInput) error {
+	fallback, ok := autoCodeTables[table]
+	if !ok || strings.TrimSpace(form.Values["code"]) != "" || strings.TrimSpace(form.Values["name"]) == "" {
+		return nil
+	}
+	var codes []string
+	var err error
+	if table == "ms_item_variants" {
+		var itemID int64
+		if itemID, err = strconv.ParseInt(form.Values["item_id"], 10, 64); err != nil {
+			return ErrInvalid
+		}
+		codes, err = s.store.TakenVariantCodes(ctx, itemID)
+	} else {
+		codes, err = s.store.TakenCodes(ctx, table, form.OutletID, "")
+	}
+	if err != nil {
+		return err
+	}
+	taken := map[string]bool{}
+	for _, code := range codes {
+		taken[code] = true
+	}
+	form.Values["code"] = uniqueCode(codeFrom(form.Values["name"], fallback), taken)
+	return nil
+}
+
+// saveChannelPrices saves one price row per purchase mode when the form lists several, e.g. "DINE_IN,TAKEAWAY".
+func (s *masterService) saveChannelPrices(ctx context.Context, user *models.User, table string, form MasterInput) (*MasterTarget, error) {
+	channels := strings.Split(form.Values["channel_code"], ",")
+	seen := map[string]bool{}
+	for _, channel := range channels {
+		if !slices.Contains(menuChannels, channel) || seen[channel] {
+			return nil, ErrInvalid
+		}
+		seen[channel] = true
+	}
+	var target *MasterTarget
+	for _, channel := range channels {
+		values := map[string]string{}
+		for key, value := range form.Values {
+			values[key] = value
+		}
+		values["channel_code"] = channel
+		one := form
+		one.Values = values
+		var err error
+		if target, err = s.Save(ctx, user, table, "", one, false); err != nil {
+			return nil, err
+		}
+	}
+	return target, nil
+}

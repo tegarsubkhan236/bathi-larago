@@ -77,7 +77,12 @@ export default function MasterIndex({
     const editMode = mode === 'edit';
     const formMode = mode === 'create' || editMode;
     const divisionCatalog = outletId === 0 && businessId > 0;
-    const productChild = table === 'ms_item_variants' || table === 'ms_variant_prices';
+    const productChild = [
+        'ms_item_variants',
+        'ms_variant_prices',
+        'ms_modifier_groups',
+        'ms_modifier_options',
+    ].includes(table);
     const divisionProduct = table === 'ms_items' && divisionCatalog;
     const pageTitle = divisionProduct
         ? {
@@ -299,6 +304,7 @@ export default function MasterIndex({
                 )}
                 {formMode && (
                     <RecordForm
+                        table={table}
                         title={title}
                         editMode={editMode}
                         action={editMode ? recordURL : base}

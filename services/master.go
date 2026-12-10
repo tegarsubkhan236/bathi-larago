@@ -8,6 +8,7 @@ import (
 	"math/big"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"app/models"
@@ -70,7 +71,7 @@ var parentTables = map[string]bool{
 }
 
 // Children managed from their parent's detail page; they have no menu entry of their own.
-var editableChildren = map[string]bool{"ms_item_variants": true, "ms_variant_prices": true}
+var editableChildren = map[string]bool{"ms_item_variants": true, "ms_variant_prices": true, "ms_modifier_options": true}
 
 var childTables = map[string]map[string]string{
 	"ms_categories":      {"ms_items": "category_id"},
@@ -437,6 +438,9 @@ func (s *masterService) availableParents(ctx context.Context, user *models.User,
 }
 
 func (s *masterService) Save(ctx context.Context, user *models.User, table, key string, form MasterInput, updating bool) (*MasterTarget, error) {
+	if table == "ms_variant_prices" && !updating && strings.Contains(form.Values["channel_code"], ",") {
+		return s.saveChannelPrices(ctx, user, table, form)
+	}
 	res, err := selectMaster(table)
 	if err != nil {
 		return nil, err
@@ -458,6 +462,14 @@ func (s *masterService) Save(ctx context.Context, user *models.User, table, key 
 	}
 	if err := s.authorizeOutlet(ctx, user, table, res, businessID, form.OutletID, true); err != nil {
 		return nil, err
+	}
+	if !updating && form.OutletID > 0 {
+		if form.Values == nil {
+			form.Values = make(map[string]string)
+		}
+		if err := s.fillCode(ctx, table, &form); err != nil {
+			return nil, err
+		}
 	}
 	values := map[string]any{}
 	var existing map[string]any
@@ -536,6 +548,9 @@ func (s *masterService) Save(ctx context.Context, user *models.User, table, key 
 			continue
 		}
 		if value == "" && !col.Nullable {
+			if col.Default != nil && !updating {
+				continue
+			}
 			return nil, ErrInvalid
 		}
 		if value != "" && !validValue(col, value) {
