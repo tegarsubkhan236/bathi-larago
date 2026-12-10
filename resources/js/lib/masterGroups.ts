@@ -10,18 +10,17 @@ const shared = [
     'ms_cash_registers',
 ];
 export const masterGroups: Record<MasterGroup, string[]> = {
-    'Master F&B': [...shared, 'ms_modifier_groups'],
+    'Master F&B': shared,
     'Master Retail': shared,
 };
 
-export const outletMasterTables = [...shared, 'ms_modifier_groups'];
+export const outletMasterTables = shared;
 
 export const masterEditPermission: Record<string, string> = {
     ms_suppliers: 'supplier.manage',
     ms_categories: 'catalog.manage',
     ms_items: 'catalog.manage',
     ms_stock_items: 'catalog.manage',
-    ms_modifier_groups: 'catalog.manage',
     ms_stock_locations: 'stock.adjust',
     ms_cash_registers: 'cash_register.manage',
 };
@@ -33,7 +32,6 @@ const labels: Record<string, string> = {
     ms_stock_items: 'Barang stok',
     ms_stock_locations: 'Lokasi stok',
     ms_cash_registers: 'Mesin kas',
-    ms_modifier_groups: 'Grup modifier',
 };
 
 export function masterLabel(table: string) {

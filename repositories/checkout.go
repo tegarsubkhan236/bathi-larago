@@ -179,17 +179,11 @@ func (c Checkout) postLine(ctx context.Context, order int64, lineNumber int, ite
 		return ErrCheckoutUnavailable
 	}
 	if prices[0].TrackStock {
-		requirements, err := db.Select[int](ctx, `SELECT CASE WHEN COUNT(*)>0 AND
-            SUM(needed<=0 OR needed>999999999999.999999 OR available<needed)=0 THEN 1 ELSE 0 END
-            FROM (
-                SELECT ROUND(c.qty_per_sale*CAST(? AS DECIMAL(18,4)),6) AS needed,
-                    COALESCE((SELECT SUM(m.quantity_delta) FROM tr_stock_movements m WHERE m.stock_item_id=c.stock_item_id AND m.location_id=?),0) AS available
-                FROM ms_variant_components c WHERE c.variant_id=?
-            ) requirements`, item.Quantity, c.Location, item.Variant)
+		recipes, err := db.Select[int64](ctx, "SELECT COUNT(*) FROM ms_variant_components WHERE variant_id=?", item.Variant)
 		if err != nil {
 			return err
 		}
-		if requirements[0] != 1 {
+		if recipes[0] == 0 {
 			return ErrCheckoutUnavailable
 		}
 	}
@@ -214,13 +208,33 @@ func (c Checkout) postLine(ctx context.Context, order int64, lineNumber int, ite
 			return err
 		}
 	}
-	if !prices[0].TrackStock {
-		return nil
+	return c.consumeStock(ctx, line, item, prices[0].TrackStock)
+}
+
+// lineStockNeeds sums, per stock item, what one sales line consumes: its recipe (when the
+// variant tracks stock) plus every chosen modifier option linked to a stock item.
+const lineStockNeeds = `SELECT x.stock_item_id, ROUND(SUM(x.qty)*CAST(? AS DECIMAL(18,4)),6) AS needed FROM (
+   SELECT c.stock_item_id, c.qty_per_sale AS qty FROM ms_variant_components c WHERE ?=1 AND c.variant_id=?
+   UNION ALL
+   SELECT o.stock_item_id, o.qty_per_sale FROM tr_sales_line_modifiers m JOIN ms_modifier_options o ON o.id=m.option_id
+   WHERE m.sales_line_id=? AND o.stock_item_id IS NOT NULL
+  ) x GROUP BY x.stock_item_id`
+
+func (c Checkout) consumeStock(ctx context.Context, line int64, item CheckoutLine, trackStock bool) error {
+	args := []any{item.Quantity, trackStock, item.Variant, line}
+	short, err := db.Select[int64](ctx, `SELECT COUNT(*) FROM (`+lineStockNeeds+`) r
+   WHERE r.needed<=0 OR r.needed>999999999999.999999
+   OR COALESCE((SELECT SUM(m.quantity_delta) FROM tr_stock_movements m WHERE m.stock_item_id=r.stock_item_id AND m.location_id=?),0)<r.needed`,
+		append(args, c.Location)...)
+	if err != nil {
+		return err
+	}
+	if short[0] != 0 {
+		return ErrCheckoutUnavailable
 	}
 	_, err = db.Exec(ctx, `INSERT INTO tr_stock_movements(outlet_id,location_id,stock_item_id,occurred_at,source_type,source_line_id,quantity_delta)
-   SELECT ?,?,c.stock_item_id,CURRENT_TIMESTAMP(6),'SALE',l.id,-ROUND(c.qty_per_sale*l.quantity,6)
-   FROM tr_sales_order_lines l JOIN ms_variant_components c ON c.variant_id=l.variant_id
-   WHERE l.id=? AND ROUND(c.qty_per_sale*l.quantity,6)>0`, c.Outlet, c.Location, line)
+   SELECT ?,?,r.stock_item_id,CURRENT_TIMESTAMP(6),'SALE',?,-r.needed FROM (`+lineStockNeeds+`) r`,
+		append([]any{c.Outlet, c.Location, line}, args...)...)
 	return err
 }
 

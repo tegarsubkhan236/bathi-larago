@@ -48,5 +48,6 @@ func init() {
 	All = append(All, db.Migration{Name: "2026_12_09_000060_seed_pos_permissions", Run: seedPOSPermissions},
 		db.Migration{Name: "2026_12_09_000061_index_payment_order_identity", Run: indexPaymentOrderIdentity, NoTransaction: true},
 		db.Migration{Name: "2026_12_09_000062_enforce_refund_payment_order", Run: enforceRefundPaymentOrder, NoTransaction: true},
+		db.Migration{Name: "2026_12_10_000001_add_modifier_option_stock", Run: addModifierOptionStock, NoTransaction: true},
 	)
 }

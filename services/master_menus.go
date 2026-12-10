@@ -23,6 +23,7 @@ type MenuVariantInput struct {
 	Name        string                          `json:"name"`
 	Prices      []MenuPriceInput                `json:"prices"`
 	Ingredients []repositories.RecipeIngredient `json:"ingredients"`
+	Modifiers   []repositories.ModifierGroup    `json:"modifiers"`
 }
 
 // MenuStockItemInput is an ingredient created together with the menu; Ref is a negative id used by recipes.
@@ -245,6 +246,21 @@ func buildMenuVariant(entry MenuVariantInput, single bool, taken map[string]bool
 		seenStock[ingredient.StockItemID] = true
 		variant.Ingredients = append(variant.Ingredients, ingredient)
 	}
+	for _, group := range entry.Modifiers {
+		if group.ID != 0 {
+			return variant, ErrInvalid
+		}
+		for _, option := range group.Options {
+			if option.ID != 0 {
+				return variant, ErrInvalid
+			}
+		}
+	}
+	modifiers, err := cleanModifierGroups(entry.Modifiers, newRefs)
+	if err != nil {
+		return variant, err
+	}
+	variant.Modifiers = modifiers
 	return variant, nil
 }
 

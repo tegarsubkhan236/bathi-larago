@@ -324,26 +324,35 @@ func (a ReturnAction) restoreRetailStock(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if len(rows) == 0 || int64(len(rows)) != counts[0] {
+	// A line consumes several stock items when modifiers are linked to stock, so its
+	// movements repeat the line; every one of them must come from the same location.
+	locations := map[int64]int64{}
+	lines := []int64{}
+	for _, row := range rows {
+		location, seen := locations[row.Line]
+		if seen && location != row.Location {
+			return ErrPurchaseUnavailable
+		}
+		if !seen {
+			locations[row.Line] = row.Location
+			lines = append(lines, row.Line)
+		}
+	}
+	if len(lines) == 0 || int64(len(lines)) != counts[0] {
 		return ErrPurchaseUnavailable
 	}
 	prior := `COALESCE((SELECT SUM(p.quantity) FROM tr_refund_lines p JOIN tr_refunds f ON f.id=p.refund_id
    WHERE p.sales_line_id=l.id AND p.restock=1 AND f.status='COMPLETED'),0)`
 	delta := `ROUND(-m.quantity_delta*(d.quantity+` + prior + `)/l.quantity,6)-ROUND(-m.quantity_delta*` + prior + `/l.quantity,6)`
-	seen := map[int64]bool{}
-	for _, row := range rows {
-		if seen[row.Line] {
-			return ErrPurchaseUnavailable
-		}
-		seen[row.Line] = true
+	for _, line := range lines {
 		_, err = db.Exec(ctx, `INSERT INTO tr_stock_movements(outlet_id,location_id,stock_item_id,occurred_at,source_type,source_line_id,quantity_delta,unit_cost)
   SELECT m.outlet_id,m.location_id,m.stock_item_id,CURRENT_TIMESTAMP(6),'REFUND',d.id,`+delta+`,m.unit_cost
   FROM tr_refund_lines d JOIN tr_sales_order_lines l ON l.id=d.sales_line_id
-  JOIN tr_stock_movements m ON m.source_type='SALE' AND m.source_line_id=l.id WHERE d.id=? AND (`+delta+`)>0`, row.Line)
+  JOIN tr_stock_movements m ON m.source_type='SALE' AND m.source_line_id=l.id WHERE d.id=? AND (`+delta+`)>0`, line)
 		if err != nil {
 			return err
 		}
-		_, err = db.Exec(ctx, `UPDATE tr_refund_lines SET restock=1 WHERE id=?`, row.Line)
+		_, err = db.Exec(ctx, `UPDATE tr_refund_lines SET restock=1 WHERE id=?`, line)
 		if err != nil {
 			return err
 		}

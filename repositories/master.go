@@ -17,6 +17,8 @@ var ErrRecipeStockItem = errors.New("recipe stock item missing")
 type Master interface {
 	Recipe(context.Context, int64) (RecipeData, error)
 	SaveRecipe(context.Context, int64, int64, int64, []RecipeIngredient) error
+	Modifiers(context.Context, int64) ([]ModifierGroup, error)
+	SaveModifiers(context.Context, int64, int64, int64, []ModifierGroup) error
 	MenuStockItems(context.Context, int64, int64) ([]MenuStockItem, error)
 	TakenVariantCodes(context.Context, int64) ([]string, error)
 	TakenCodes(context.Context, string, int64, string) ([]string, error)

@@ -23,3 +23,20 @@ export type MasterCategory = {
     code: string;
 };
 export type MenuStockItem = { id: number; outletId: number; name: string; unit: string };
+export type ModifierOption = {
+    id: number;
+    name: string;
+    price: string;
+    stockItemId: number;
+    quantity: string;
+    stockName?: string;
+    stockUnit?: string;
+};
+export type ModifierGroup = {
+    id: number;
+    variantId: number;
+    name: string;
+    min: number;
+    max: number;
+    options: ModifierOption[];
+};

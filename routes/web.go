@@ -18,6 +18,7 @@ import (
 	"app/handlers/loginotps"
 	"app/handlers/master"
 	"app/handlers/menus"
+	"app/handlers/modifiers"
 	"app/handlers/outlets"
 	"app/handlers/passwordsessions"
 	"app/handlers/purchasereceipts"
@@ -77,6 +78,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/master/{table}", master.Store)
 		route.Put("/master/{table}/{id}", master.Update)
 		route.Put("/master/ms_items/{id}/recipe", recipes.Update)
+		route.Put("/master/ms_items/{id}/modifiers", modifiers.Update)
 		route.Delete("/master/{table}/{id}", master.Destroy)
 		route.Post("/roles", roles.Store)
 		route.Put("/roles/{role}", roles.Update)
