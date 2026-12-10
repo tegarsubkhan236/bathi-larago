@@ -45,7 +45,7 @@ func TestTransactionsShowScopedSalesAndPayments(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.ActingAs(&cashier).Get("/transactions?module=purchases").AssertStatus(403)
-	client.ActingAs(&cashier).Get("/transactions?module=payments").AssertInertia("Transactions/Operations").AssertProp("rows.0.status", "CASH")
+	client.ActingAs(&cashier).Get("/transactions?module=payments").AssertInertia("Transactions/Operations").AssertProp("columns.3.label", "Metode").AssertProp("rows.0.cells.3", "CASH")
 	retail, err := db.SelectOne[int64](ctx, "SELECT id FROM ms_divisions WHERE code='MINIMARKET'")
 	if err != nil {
 		t.Fatal(err)
@@ -62,6 +62,26 @@ func TestTransactionsShowScopedSalesAndPayments(t *testing.T) {
 		AssertProp("stockItems.0.code", "DEMO-WATER").
 		AssertProp("stockItems.0.barcode", "8990000000600").
 		AssertProp("stockItems.0.category", "Minuman Kemasan")
+}
+
+func TestShiftListReturnsTableColumns(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("fixture-accounts")
+	client.Seed("fixture-pos")
+	super := testUser(t, client, models.SuperAdmin, true)
+	division, err := db.SelectOne[int64](client.Context(), "SELECT id FROM ms_divisions WHERE code=?", "FNB")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.ActingAs(&super).Get(fmt.Sprintf("/transactions?business_id=%d&module=shifts", division)).
+		AssertInertia("Transactions/Operations").
+		AssertProp("columns.0.label", "Mesin kas").
+		AssertProp("columns.3.kind", "status").
+		AssertProp("columns.4.kind", "money").
+		AssertProp("columns.7.label", "Selisih").
+		AssertProp("rows.0.cells.3", "CLOSED").
+		AssertProp("rows.0.cells.4", "100000.00").
+		AssertProp("rows.0.cells.6", "124000.00")
 }
 
 func TestStockBalancesFilterAndGroupByOutlet(t *testing.T) {

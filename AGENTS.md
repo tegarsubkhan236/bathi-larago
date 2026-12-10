@@ -47,6 +47,7 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - `resources/js/pages/` contains only Inertia route entry points. Keep each path aligned with its server-side render name. Pages type the incoming props, coordinate page-level state and navigation, and compose components.
 - Place reusable UI and substantial feature sections in `resources/js/components/`. Group feature components by domain and keep shared UI available across domains. When views share the same UI and behavior, reuse a component with typed props.
 - Place page shells in `resources/js/layouts/`, shared data contracts in `resources/js/types/`, and reusable non-React helpers in `resources/js/lib/`. Keep page-only types close to their page and extract reusable stateful React logic into `resources/js/hooks/` when needed.
+- Display lists of records in tables (`<table>` with a header row, money and quantity columns right-aligned, statuses as badges), never as stacked cards. Wrap wide tables in `overflow-x-auto`. Reserve cards for forms, actions, and single-record summaries.
 - Components, layouts, hooks, and helpers must never import from `pages/`. Keep `resources/js/app.tsx` focused on bootstrapping, `resources/css/` on global styles and tokens, and `resources/views/` on server-rendered templates.
 - Follow these boundaries for every new or modified frontend feature. Run `npm run types:check`, `npm run check`, and `npm run build` after frontend changes.
 

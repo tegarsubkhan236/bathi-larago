@@ -92,7 +92,7 @@ func (s *transactionService) Index(ctx context.Context, user *models.User, query
 		if more {
 			rows = rows[:25]
 		}
-		props := TransactionPage{"workspace": workspace, "title": view.Title, "module": query.Module, "rows": rows, "page": page, "hasNext": more}
+		props := TransactionPage{"workspace": workspace, "title": view.Title, "module": query.Module, "columns": view.Columns, "rows": rows, "page": page, "hasNext": more}
 		if query.Module == "shifts" || query.Module == "cash" {
 			choices, err := s.store.RegisterChoices(ctx, business.ID, outletIDs)
 			if err != nil {

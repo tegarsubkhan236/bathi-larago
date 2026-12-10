@@ -1,5 +1,5 @@
 import { formatStockQuantity } from '../../lib/quantity';
-import type { OperationRecord } from './OperationRecords';
+import type { StockRecord } from '../../types/transactions';
 
 const movementLabels: Record<string, string> = {
     OPENING: 'Saldo awal',
@@ -19,7 +19,7 @@ export default function StockMovementTable({
     rows,
     hasDivision,
 }: {
-    rows: OperationRecord[] | null;
+    rows: StockRecord[] | null;
     hasDivision: boolean;
 }) {
     return (
