@@ -1,5 +1,13 @@
-import OperationRecords, { type OperationRecord } from '../../components/transactions/OperationRecords';
-import type { Register, StockChoice, ReceiptLine, ReturnTask } from '../../types/transactions';
+import OperationTable from '../../components/transactions/OperationTable';
+import type {
+    OperationColumn,
+    OperationRow,
+    Register,
+    StockChoice,
+    StockRecord,
+    ReceiptLine,
+    ReturnTask,
+} from '../../types/transactions';
 import ReturnTasks from '../../components/transactions/ReturnTasks';
 import ReturnEntry from '../../components/transactions/ReturnEntry';
 import TransferEntry from '../../components/transactions/TransferEntry';
@@ -17,7 +25,8 @@ type Props = {
     workspace: Workspace;
     title: string;
     module: string;
-    rows: OperationRecord[] | null;
+    columns?: OperationColumn[];
+    rows: OperationRow[] | StockRecord[] | null;
     page: number;
     hasNext: boolean;
     registers?: Register[];
@@ -35,6 +44,7 @@ export default function Operations({
     workspace,
     title,
     module,
+    columns = [],
     rows,
     page,
     hasNext,
@@ -176,14 +186,19 @@ export default function Operations({
                 )}
                 {module === 'balances' ? (
                     <StockBalanceTable
-                        rows={rows}
+                        rows={rows as StockRecord[] | null}
                         byOutlet={stockFilters?.group === 'outlet'}
                         hasDivision={division > 0}
                     />
                 ) : module === 'movements' ? (
-                    <StockMovementTable rows={rows} hasDivision={division > 0} />
+                    <StockMovementTable rows={rows as StockRecord[] | null} hasDivision={division > 0} />
                 ) : (
-                    <OperationRecords rows={rows} hasDivision={division > 0} />
+                    <OperationTable
+                        title={title}
+                        columns={columns}
+                        rows={rows as OperationRow[] | null}
+                        hasDivision={division > 0}
+                    />
                 )}
                 {(page > 1 || hasNext) && (
                     <nav aria-label="Halaman catatan" className="flex gap-4 text-sm">

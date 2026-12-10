@@ -172,29 +172,46 @@ export default function ProductDetail({
                                         {prices.length === 0 ? (
                                             <p className="mt-2 text-sm text-work-muted">Harga belum ditentukan.</p>
                                         ) : (
-                                            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-                                                {prices.map((price, priceIndex) => (
-                                                    <li
-                                                        key={String(price.id ?? priceIndex)}
-                                                        className="rounded-lg bg-work-mist p-3"
-                                                    >
-                                                        <div className="text-xs text-work-muted">
-                                                            {channelName(price.channel_code)}
-                                                            {Number(price.min_quantity) > 1
-                                                                ? ` · beli ${Number(price.min_quantity)} atau lebih`
-                                                                : ''}
-                                                        </div>
-                                                        <div className="mt-1 text-lg font-bold text-work-forest">
-                                                            {money(price.amount)}
-                                                        </div>
-                                                        {price.outlet_name != null && (
-                                                            <div className="mt-1 text-xs text-work-muted">
-                                                                {text(price.outlet_name)}
-                                                            </div>
-                                                        )}
-                                                    </li>
-                                                ))}
-                                            </ul>
+                                            <div className="mt-2 overflow-x-auto rounded-lg border border-work-line">
+                                                <table className="w-full min-w-max text-left text-sm">
+                                                    <thead className="bg-work-mist text-work-forest">
+                                                        <tr>
+                                                            <th scope="col" className="px-3 py-2">
+                                                                Kanal
+                                                            </th>
+                                                            <th scope="col" className="px-3 py-2">
+                                                                Outlet
+                                                            </th>
+                                                            <th scope="col" className="px-3 py-2 text-right">
+                                                                Min. beli
+                                                            </th>
+                                                            <th scope="col" className="px-3 py-2 text-right">
+                                                                Harga
+                                                            </th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody className="divide-y divide-work-line">
+                                                        {prices.map((price, priceIndex) => (
+                                                            <tr key={String(price.id ?? priceIndex)}>
+                                                                <td className="px-3 py-2">
+                                                                    {channelName(price.channel_code)}
+                                                                </td>
+                                                                <td className="px-3 py-2 text-work-muted">
+                                                                    {price.outlet_name != null
+                                                                        ? text(price.outlet_name)
+                                                                        : 'Semua outlet'}
+                                                                </td>
+                                                                <td className="px-3 py-2 text-right tabular-nums">
+                                                                    {Number(price.min_quantity) || 1}
+                                                                </td>
+                                                                <td className="px-3 py-2 text-right font-semibold text-work-forest tabular-nums">
+                                                                    {money(price.amount)}
+                                                                </td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         )}
                                     </div>
                                     <div>

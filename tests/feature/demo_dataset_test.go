@@ -34,7 +34,7 @@ func TestDemoCatalogAndTransactions(t *testing.T) {
 			AssertInertia("Transactions/Index").AssertInertiaMatches(func(props *webtest.JSON) { props.Has("sales.0.code") })
 		for _, module := range []string{"payments", "shifts", "cash", "refunds", "purchases", "receipts", "supplier-returns", "balances", "movements", "transfers", "transfer-receipts", "adjustments"} {
 			client.ActingAs(&super).Get(fmt.Sprintf("/transactions?business_id=%d&module=%s", division.ID, module)).
-				AssertInertia("Transactions/Operations").AssertInertiaMatches(func(props *webtest.JSON) { props.Has("rows.0.reference") })
+				AssertInertia("Transactions/Operations").AssertInertiaMatches(func(props *webtest.JSON) { props.Has("rows.0") })
 		}
 	}
 	for _, check := range []struct {

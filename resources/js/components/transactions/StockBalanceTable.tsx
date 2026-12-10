@@ -1,4 +1,4 @@
-import type { OperationRecord } from './OperationRecords';
+import type { StockRecord } from '../../types/transactions';
 import { formatStockQuantity } from '../../lib/quantity';
 
 export default function StockBalanceTable({
@@ -6,7 +6,7 @@ export default function StockBalanceTable({
     byOutlet,
     hasDivision,
 }: {
-    rows: OperationRecord[] | null;
+    rows: StockRecord[] | null;
     byOutlet: boolean;
     hasDivision: boolean;
 }) {
