@@ -1,7 +1,6 @@
 ﻿import MasterMappingNavigation from '../components/master/MasterMappingNavigation';
 import type { NavigationOutlet } from '../types/workspace';
 import ValidationErrors from '../components/ValidationErrors';
-import TeamAdministration from '../components/dashboard/TeamAdministration';
 import OutletDirectory from '../components/dashboard/OutletDirectory';
 import BusinessDirectory from '../components/dashboard/BusinessDirectory';
 import Overview from '../components/dashboard/Overview';
@@ -9,7 +8,7 @@ import { usePage } from '@inertiajs/react';
 import WorkspaceLayout from '../layouts/WorkspaceLayout';
 import { outletFromUrl } from '../lib/workspaceScope';
 
-import type { Business, Outlet, Role } from '../types/dashboard';
+import type { Business, Outlet } from '../types/dashboard';
 type Props = {
     initialSection?: string;
     navigationOutlets: NavigationOutlet[];
@@ -19,13 +18,11 @@ type Props = {
     can: Record<string, boolean>;
     business?: Business;
     outlet?: Outlet;
-    staffRoles?: Role[];
-    adminRoles?: Role[];
     businesses?: Business[];
     outlets?: Outlet[];
 };
 
-type Section = 'overview' | 'master' | 'businesses' | 'outlets' | 'team';
+type Section = 'overview' | 'master' | 'businesses' | 'outlets';
 
 export default function Dashboard({
     initialSection,
@@ -36,12 +33,10 @@ export default function Dashboard({
     can,
     business,
     outlet,
-    staffRoles = [],
-    adminRoles = [],
     businesses = [],
     outlets = [],
 }: Props) {
-    const section = ['master', 'businesses', 'outlets', 'team'].includes(initialSection ?? '')
+    const section = ['master', 'businesses', 'outlets'].includes(initialSection ?? '')
         ? (initialSection as Section)
         : 'overview';
     const visibleBusinesses = isAdmin ? businesses : business ? [business] : [];
@@ -50,7 +45,6 @@ export default function Dashboard({
     const listedOutlets = selectedOutlet
         ? visibleOutlets.filter((entry) => entry.id === selectedOutlet)
         : visibleOutlets;
-    const canManageTeam = isAdmin && (can['admin.create'] || can['admin.assign'] || can['staff.create']);
     const roleLabel = role.replaceAll('_', ' ');
     const firstName = user.name.trim().split(/\s+/)[0] || user.name;
     return (
@@ -101,16 +95,6 @@ export default function Dashboard({
                     can={can}
                 />
             )}
-            {section === 'team' && canManageTeam && (
-                <TeamAdministration
-                    business={business}
-                    visibleBusinesses={visibleBusinesses}
-                    visibleOutlets={visibleOutlets}
-                    can={can}
-                    adminRoles={adminRoles}
-                    staffRoles={staffRoles}
-                />
-            )}
         </WorkspaceLayout>
     );
 }
@@ -121,7 +105,6 @@ function sectionTitle(section: Section) {
         master: 'Master',
         businesses: 'Divisi',
         outlets: 'Outlet',
-        team: 'Pengguna',
     }[section];
 }
 
@@ -135,9 +118,5 @@ function sectionDescription(section: Section, businessName?: string) {
             return businessName
                 ? `Daftar outlet yang tersedia di ${businessName}.`
                 : 'Pilih unit divisi untuk menampilkan daftar outlet.';
-        case 'team':
-            return businessName
-                ? `Kelola anggota dan cakupan akses di ${businessName}.`
-                : 'Pilih unit divisi sebelum mengelola anggota.';
     }
 }

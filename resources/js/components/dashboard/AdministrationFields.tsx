@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import type { Business, Role, Outlet } from '../../types/dashboard';
+import type { Business } from '../../types/dashboard';
 import { fieldClass, secondaryButtonClass } from '../../lib/dashboardStyles';
 import DashboardIcon from './DashboardIcon';
 
@@ -68,42 +68,6 @@ export function Field({
                 placeholder={placeholder}
                 className={`${fieldClass} mt-1.5`}
             />
-        </label>
-    );
-}
-
-export function SelectRole({ roles, label }: { roles: Role[]; label: string }) {
-    return (
-        <label className="block text-xs font-semibold text-work-forest">
-            {label}
-            <select name="role_id" required defaultValue="" className={`${fieldClass} mt-1.5`}>
-                <option value="" disabled>
-                    Pilih peran
-                </option>
-                {roles.map((item) => (
-                    <option key={item.id} value={item.id}>
-                        {item.name}
-                    </option>
-                ))}
-            </select>
-        </label>
-    );
-}
-
-export function SelectOutlet({ outlets }: { outlets: Outlet[] }) {
-    return (
-        <label className="block text-xs font-semibold text-work-forest">
-            Outlet
-            <select name="outlet_id" required defaultValue="" className={`${fieldClass} mt-1.5`}>
-                <option value="" disabled>
-                    Pilih outlet
-                </option>
-                {outlets.map((item) => (
-                    <option key={item.id} value={item.id}>
-                        {item.name}
-                    </option>
-                ))}
-            </select>
         </label>
     );
 }

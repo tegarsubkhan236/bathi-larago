@@ -65,10 +65,7 @@ func (s *accessService) CreateAdmin(ctx context.Context, name, email string, bus
 		return err
 	}
 	role, err := s.store.ActiveAdminRole(ctx, roleID)
-	if err != nil {
-		return ErrInvalid
-	}
-	if role.Slug != models.Admin && role.IsSystem {
+	if err != nil || !adminRoleAllowed(role) {
 		return ErrInvalid
 	}
 	password, err := randomPassword(ctx)
@@ -158,10 +155,7 @@ func (s *accessService) CreateStaff(ctx context.Context, businessID, outletID in
 		return err
 	}
 	role, err := s.role(ctx, roleID)
-	if err != nil || role.Slug == models.SuperAdmin || role.Slug == models.Admin {
-		return ErrInvalid
-	}
-	if (business.Kind == models.Retail && (role.Slug == models.Kitchen || role.Slug == models.Service)) || (business.Kind == models.FoodBeverage && role.Slug == models.Sales) {
+	if err != nil || !staffRoleAllowed(business, role) {
 		return ErrInvalid
 	}
 	if _, err := s.store.ActiveOutlet(ctx, businessID, outletID); err != nil {
@@ -179,6 +173,20 @@ func (s *accessService) CreateStaff(ctx context.Context, businessID, outletID in
 		assignment := models.OutletAssignment(user.ID, businessID, outletID, true)
 		return s.store.CreateAssignment(ctx, &assignment)
 	})
+}
+
+func adminRoleAllowed(role models.Role) bool {
+	return role.IsActive && (role.Slug == models.Admin || !role.IsSystem)
+}
+
+func staffRoleAllowed(business models.Business, role models.Role) bool {
+	if role.Slug == models.SuperAdmin || role.Slug == models.Admin {
+		return false
+	}
+	if business.Kind == models.Retail {
+		return role.Slug != models.Kitchen && role.Slug != models.Service
+	}
+	return business.Kind != models.FoodBeverage || role.Slug != models.Sales
 }
 
 func normalizeEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }

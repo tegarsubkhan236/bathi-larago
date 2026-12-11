@@ -15,7 +15,7 @@ var UniqueEmail = rule.Func(func(ctx context.Context, field validation.Field) er
 		return err
 	}
 	if exists {
-		return field.Fail("The :attribute has already been taken.")
+		return field.Fail("Email ini sudah dipakai akun lain.")
 	}
 	return nil
 })

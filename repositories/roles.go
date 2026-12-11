@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/models"
@@ -16,10 +17,9 @@ type Roles interface {
 	AllGrants(context.Context) ([]models.RolePermission, error)
 	CreateRole(context.Context, *models.Role) error
 	SaveRole(context.Context, *models.Role) error
-	PermissionExists(context.Context, int64) (bool, error)
-	GrantExists(context.Context, int64, int64) (bool, error)
-	CreateGrant(context.Context, *models.RolePermission) error
-	DeleteGrant(context.Context, int64, int64) error
+	CountPermissions(context.Context, []int64) (int, error)
+	SyncGrants(context.Context, int64, []int64) error
+	Transaction(context.Context, func(context.Context) error) error
 }
 
 type RolesDB struct{}
@@ -43,21 +43,42 @@ func (RolesDB) CreateRole(ctx context.Context, role *models.Role) error {
 }
 func (RolesDB) SaveRole(ctx context.Context, role *models.Role) error { return model.Save(ctx, role) }
 
-func (RolesDB) PermissionExists(ctx context.Context, id int64) (bool, error) {
-	return model.Query[models.Permission]().Where("id", "=", id).Exists(ctx)
+func (RolesDB) CountPermissions(ctx context.Context, ids []int64) (int, error) {
+	permissions, err := model.Query[models.Permission]().WhereIn("id", ids).Get(ctx)
+	return len(permissions), err
 }
 
-func (RolesDB) GrantExists(ctx context.Context, roleID, permissionID int64) (bool, error) {
-	return model.Query[models.RolePermission]().Where("role_id", "=", roleID).Where("permission_id", "=", permissionID).Exists(ctx)
+func (RolesDB) SyncGrants(ctx context.Context, roleID int64, permissionIDs []int64) error {
+	query := model.Query[models.RolePermission]().Where("role_id", "=", roleID)
+	if len(permissionIDs) > 0 {
+		query = query.WhereNotIn("permission_id", permissionIDs)
+	}
+	if _, err := query.Delete(ctx); err != nil {
+		return err
+	}
+	existing, err := model.Query[models.RolePermission]().Where("role_id", "=", roleID).Get(ctx)
+	if err != nil {
+		return err
+	}
+	granted := make(map[int64]bool, len(existing))
+	for _, grant := range existing {
+		granted[grant.PermissionID] = true
+	}
+	for _, id := range permissionIDs {
+		if granted[id] {
+			continue
+		}
+		granted[id] = true
+		grant := models.RolePermission{RoleID: roleID, PermissionID: id}
+		if err := model.Create(ctx, &grant); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-func (RolesDB) CreateGrant(ctx context.Context, grant *models.RolePermission) error {
-	return model.Create(ctx, grant)
-}
-
-func (RolesDB) DeleteGrant(ctx context.Context, roleID, permissionID int64) error {
-	_, err := model.Query[models.RolePermission]().Where("role_id", "=", roleID).Where("permission_id", "=", permissionID).Delete(ctx)
-	return err
+func (RolesDB) Transaction(ctx context.Context, fn func(context.Context) error) error {
+	return db.Transaction(ctx, fn)
 }
 
 func (RolesDB) RoleByID(ctx context.Context, id int64) (models.Role, error) {

@@ -17,7 +17,7 @@ type Input struct {
 }
 
 func (f *Input) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Email, rule.Required, rule.Email), rule.Field(&f.BusinessID, rule.Required), rule.Field(&f.OutletID, rule.Required))
+	return validation.For(f, rule.Field(&f.Email, rule.Required.Message("Pilih admin."), rule.Email), rule.Field(&f.BusinessID, rule.Required), rule.Field(&f.OutletID, rule.Required.Message("Pilih outlet.")))
 }
 
 func Store(r *web.Request) *web.Response {
@@ -34,5 +34,5 @@ func Store(r *web.Request) *web.Response {
 	if err := services.From(r).Access.AssignAdminOutlet(r, f.Email, f.BusinessID, f.OutletID); err != nil {
 		return respond.Error(r, err)
 	}
-	return web.RedirectRoute("dashboard")
+	return respond.Team(r, f.BusinessID, "Akses outlet admin berhasil ditambahkan.")
 }

@@ -117,10 +117,10 @@ function masterGroups(workspace: Workspace, scope: Scope, path: string, section:
             { label: 'Divisi', href: dashboard('businesses'), active: isDashboard && section === 'businesses' },
             { label: 'Outlet', href: dashboard('outlets'), active: isDashboard && section === 'outlets' },
             ...(can['admin.create'] || can['admin.assign'] || can['staff.create']
-                ? [{ label: 'Pengguna', href: dashboard('team'), active: isDashboard && section === 'team' }]
+                ? [{ label: 'Pengguna', href: scopedLink('/users', scope), active: path === '/users' }]
                 : []),
             ...(can['role.manage']
-                ? [{ label: 'Peran & izin', href: scopedLink('/roles', scope), active: path === '/roles' }]
+                ? [{ label: 'Peran & izin', href: scopedLink('/roles', scope), active: path.startsWith('/roles') }]
                 : []),
         ],
     });
