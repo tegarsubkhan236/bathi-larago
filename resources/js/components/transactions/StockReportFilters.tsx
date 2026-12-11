@@ -20,9 +20,10 @@ export default function StockReportFilters({
     filters: StockFilters;
     module: string;
 }) {
-    const [outlet, setOutlet] = useState(filters.outletId);
     const [group, setGroup] = useState(filters.group);
-    const locations = (filters.locations ?? []).filter((location) => !outlet || location.outletId === outlet);
+    const locations = (filters.locations ?? []).filter(
+        (location) => !filters.outletId || location.outletId === filters.outletId,
+    );
 
     return (
         <Form
@@ -32,23 +33,8 @@ export default function StockReportFilters({
         >
             <input type="hidden" name="business_id" value={division} />
             <input type="hidden" name="module" value={module} />
-            <div className={`grid gap-3 ${module === 'balances' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
-                <label className="grid gap-1 text-sm font-medium">
-                    Outlet
-                    <select
-                        name="outlet_id"
-                        value={outlet}
-                        onChange={(event) => setOutlet(Number(event.target.value))}
-                        className={transactionFieldClass}
-                    >
-                        <option value={0}>Semua outlet</option>
-                        {filters.outlets?.map((option) => (
-                            <option key={option.id} value={option.id}>
-                                {option.name}
-                            </option>
-                        ))}
-                    </select>
-                </label>
+            {filters.outletId > 0 && <input type="hidden" name="outlet_id" value={filters.outletId} />}
+            <div className={`grid gap-3 ${module === 'balances' ? 'sm:grid-cols-2' : 'sm:max-w-sm'}`}>
                 {module === 'balances' && (
                     <label className="grid gap-1 text-sm font-medium">
                         Tampilkan saldo
@@ -66,12 +52,7 @@ export default function StockReportFilters({
                 {group !== 'outlet' && (
                     <label className="grid gap-1 text-sm font-medium">
                         Lokasi stok
-                        <select
-                            key={outlet}
-                            name="location_id"
-                            defaultValue={outlet === filters.outletId ? filters.locationId : 0}
-                            className={transactionFieldClass}
-                        >
+                        <select name="location_id" defaultValue={filters.locationId} className={transactionFieldClass}>
                             <option value={0}>Semua lokasi</option>
                             {locations.map((option) => (
                                 <option key={option.id} value={option.id}>
@@ -87,7 +68,7 @@ export default function StockReportFilters({
                     Terapkan
                 </button>
                 <Link
-                    href={`/transactions?business_id=${division}&module=${module}`}
+                    href={`/transactions?business_id=${division}&module=${module}${filters.outletId ? `&outlet_id=${filters.outletId}` : ''}`}
                     className="text-sm font-semibold text-work-forest underline"
                 >
                     Reset filter

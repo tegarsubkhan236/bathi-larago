@@ -1,6 +1,5 @@
 import type { Register, CheckoutProduct, CheckoutOption, Sale } from '../../types/transactions';
 import CheckoutEntry from '../../components/transactions/CheckoutEntry';
-import DivisionLinks from '../../components/transactions/DivisionLinks';
 import SalesTable from '../../components/transactions/SalesTable';
 import { Link } from '@inertiajs/react';
 import WorkspaceLayout from '../../layouts/WorkspaceLayout';
@@ -26,13 +25,12 @@ export default function Transactions({
 }: Props) {
     const division = workspace.business?.id ?? 0;
     return (
-        <WorkspaceLayout workspace={workspace} active="transactions" title="Penjualan">
+        <WorkspaceLayout workspace={workspace} title="Penjualan">
             <div className="mx-auto max-w-6xl space-y-6">
                 <header>
                     <h1 className="font-[Georgia,serif] text-4xl tracking-tight">Penjualan</h1>
                     {workspace.business && <p className="mt-2 text-sm text-work-muted">{workspace.business.name}</p>}
                 </header>
-                <DivisionLinks workspace={workspace} href={(id) => `/transactions?business_id=${id}`} />
                 {workspace.business && checkoutRegisters && (
                     <CheckoutEntry
                         canManageShift={Boolean(workspace.can['shift.manage'])}

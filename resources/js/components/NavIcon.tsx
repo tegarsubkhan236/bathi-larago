@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export type NavIconName = 'grid' | 'building' | 'pin' | 'users' | 'shield' | 'receipt' | 'box' | 'chart';
+export type NavIconName = 'grid' | 'building' | 'pin' | 'users' | 'shield' | 'receipt' | 'box' | 'chart' | 'tag';
 
 const paths: Record<NavIconName, ReactNode> = {
     grid: (
@@ -45,6 +45,12 @@ const paths: Record<NavIconName, ReactNode> = {
         <>
             <path d="m3 7 9-4 9 4v10l-9 4-9-4V7Z" />
             <path d="m3 7 9 4 9-4m-9 4v10" />
+        </>
+    ),
+    tag: (
+        <>
+            <path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9Z" />
+            <circle cx="8" cy="8" r="1.5" />
         </>
     ),
     chart: (
