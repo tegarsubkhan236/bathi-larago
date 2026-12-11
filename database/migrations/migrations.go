@@ -49,5 +49,6 @@ func init() {
 		db.Migration{Name: "2026_12_09_000061_index_payment_order_identity", Run: indexPaymentOrderIdentity, NoTransaction: true},
 		db.Migration{Name: "2026_12_09_000062_enforce_refund_payment_order", Run: enforceRefundPaymentOrder, NoTransaction: true},
 		db.Migration{Name: "2026_12_10_000001_add_modifier_option_stock", Run: addModifierOptionStock, NoTransaction: true},
+		db.Migration{Name: "2026_12_10_000002_add_sales_default_location", Run: addSalesDefaultLocation, NoTransaction: true},
 	)
 }

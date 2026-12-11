@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 
@@ -82,6 +83,9 @@ func (MasterDB) Metadata(ctx context.Context, table string) ([]MasterColumn, err
 	}
 	cols := make([]MasterColumn, 0, len(rows))
 	for _, row := range rows {
+		if strings.Contains(row.Extra, "GENERATED") {
+			continue
+		}
 		ref := ""
 		if row.Reference != nil {
 			ref = *row.Reference
@@ -275,7 +279,9 @@ func (MasterDB) CategoryName(ctx context.Context, id int64) (string, error) {
 	return fmt.Sprint(rows[0]["name"]), nil
 }
 func (MasterDB) Insert(ctx context.Context, table string, values map[string]any) (int64, error) {
-	return db.Table(table).InsertGetID(ctx, db.Values(values))
+	return withSalesDefault(ctx, table, values, func(ctx context.Context, values map[string]any) (int64, error) {
+		return db.Table(table).InsertGetID(ctx, db.Values(values))
+	})
 }
 func (MasterDB) Change(ctx context.Context, table string, cols []MasterColumn, key string, values map[string]any) error {
 	_, args, err := keyWhere(cols, key)
@@ -289,8 +295,48 @@ func (MasterDB) Change(ctx context.Context, table string, cols []MasterColumn, k
 			args = args[1:]
 		}
 	}
-	_, err = q.Update(ctx, db.Values(values))
+	_, err = withSalesDefault(ctx, table, values, func(ctx context.Context, values map[string]any) (int64, error) {
+		_, err := q.Update(ctx, db.Values(values))
+		if err != nil {
+			return 0, err
+		}
+		return strconv.ParseInt(key, 10, 64)
+	})
 	return err
+}
+
+// withSalesDefault writes a row and, when a stock location becomes its outlet's default sales
+// location, moves the default to it in the same transaction so an outlet never has two.
+func withSalesDefault(ctx context.Context, table string, values map[string]any, write func(context.Context, map[string]any) (int64, error)) (int64, error) {
+	if table != "ms_stock_locations" || !isTruthy(values["is_sales_default"]) {
+		return write(ctx, values)
+	}
+	var id int64
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		pending := maps.Clone(values)
+		pending["is_sales_default"] = false
+		var err error
+		if id, err = write(ctx, pending); err != nil {
+			return err
+		}
+		if _, err = db.Exec(ctx, `UPDATE ms_stock_locations o JOIN ms_stock_locations x ON x.outlet_id=o.outlet_id
+ SET o.is_sales_default=FALSE WHERE x.id=? AND o.id<>? AND o.is_sales_default`, id, id); err != nil {
+			return err
+		}
+		_, err = db.Exec(ctx, "UPDATE ms_stock_locations SET is_sales_default=TRUE WHERE id=?", id)
+		return err
+	})
+	return id, err
+}
+
+func isTruthy(value any) bool {
+	switch v := value.(type) {
+	case bool:
+		return v
+	case string:
+		return v == "1" || v == "true"
+	}
+	return fmt.Sprint(value) == "1"
 }
 func (MasterDB) Remove(ctx context.Context, table string, cols []MasterColumn, key string) error {
 	_, args, err := keyWhere(cols, key)
@@ -306,7 +352,11 @@ func (MasterDB) Remove(ctx context.Context, table string, cols []MasterColumn, k
 	}
 	for _, c := range cols {
 		if c.Name == "is_active" || c.Name == "active" {
-			_, err = q.Update(ctx, db.Values{c.Name: false})
+			retired := db.Values{c.Name: false}
+			if table == "ms_stock_locations" {
+				retired["is_sales_default"] = false
+			}
+			_, err = q.Update(ctx, retired)
 			return err
 		}
 	}

@@ -79,7 +79,7 @@ func (s *posSeed) catalog(definition demoDivision, catalogNumber int) seededDivi
 			code: definition.prefix + "-" + branch.code, division: division.id, outlet: outlet,
 			cashier:   s.lookup("SELECT id FROM cr_users WHERE email=?", branch.email),
 			register:  s.id("ms_cash_registers", db.Values{"division_id": division.id, "outlet_id": outlet, "code": "KAS-01", "name": "Kasir Utama"}),
-			floor:     s.location(division.id, outlet, "SALES", "Area Penjualan", "RETAIL"),
+			floor:     s.id("ms_stock_locations", db.Values{"outlet_id": outlet, "division_id": division.id, "code": "SALES", "name": "Area Penjualan", "kind": "RETAIL", "is_sales_default": true}),
 			warehouse: s.location(division.id, outlet, "STORE", "Gudang Outlet", "STORAGE"),
 		}
 		s.branchCatalog(&seeded, definition, catalogNumber)

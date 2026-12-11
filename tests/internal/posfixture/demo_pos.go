@@ -147,10 +147,10 @@ func seedPOSOperations(s *posSeed, r posRefs) {
 		return
 	}
 	fnbStore := s.id("ms_stock_locations", db.Values{"outlet_id": r.fnbOutlet, "division_id": r.fnb, "code": "STORE", "name": "Gudang F&B", "kind": "STORAGE"})
-	fnbKitchen := s.id("ms_stock_locations", db.Values{"outlet_id": r.fnbOutlet, "division_id": r.fnb, "code": "KITCHEN", "name": "Dapur", "kind": "KITCHEN"})
-	miniShelf := s.id("ms_stock_locations", db.Values{"outlet_id": r.miniOutlet, "division_id": r.mini, "code": "SHELF", "name": "Rak Minimarket", "kind": "RETAIL"})
+	fnbKitchen := s.id("ms_stock_locations", db.Values{"outlet_id": r.fnbOutlet, "division_id": r.fnb, "code": "KITCHEN", "name": "Dapur", "kind": "KITCHEN", "is_sales_default": true})
+	miniShelf := s.id("ms_stock_locations", db.Values{"outlet_id": r.miniOutlet, "division_id": r.mini, "code": "SHELF", "name": "Rak Minimarket", "kind": "RETAIL", "is_sales_default": true})
 	miniQuarantine := s.id("ms_stock_locations", db.Values{"outlet_id": r.miniOutlet, "division_id": r.mini, "code": "QUARANTINE", "name": "Karantina Minimarket", "kind": "QUARANTINE"})
-	vapeShelf := s.id("ms_stock_locations", db.Values{"outlet_id": r.vapeOutlet, "division_id": r.vape, "code": "SHELF", "name": "Rak Vapestore", "kind": "RETAIL"})
+	vapeShelf := s.id("ms_stock_locations", db.Values{"outlet_id": r.vapeOutlet, "division_id": r.vape, "code": "SHELF", "name": "Rak Vapestore", "kind": "RETAIL", "is_sales_default": true})
 	s.movement(fnbKitchen, r.rice, "OPENING", r.rice, "5", "14000.00", "08:00:00")
 	s.movement(miniShelf, r.breadStock, "OPENING", r.breadStock, "12", "12000.00", "08:00:00")
 	s.movement(vapeShelf, r.podStock, "OPENING", r.podStock, "5", "175000.00", "08:00:00")

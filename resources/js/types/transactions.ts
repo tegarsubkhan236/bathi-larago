@@ -1,4 +1,11 @@
-export type Register = { id: number; name: string; shiftId: number | null };
+export type Register = {
+    id: number;
+    name: string;
+    outletId: number;
+    shiftId: number | null;
+    salesLocation?: string | null;
+    mine?: boolean;
+};
 
 export type CheckoutOption = {
     id: number | null;

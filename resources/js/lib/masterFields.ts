@@ -27,6 +27,7 @@ const fieldLabels: Record<string, string> = {
     price: 'Harga',
     barcode: 'Barcode',
     track_stock: 'Pantau stok',
+    is_sales_default: 'Default penjualan',
     sales_unit_code: 'Satuan jual',
     stock_alert_qty: 'Peringatan stok',
     external_variant_id: 'Kode varian eksternal',
@@ -53,7 +54,7 @@ export function masterFieldValue(value: unknown, fallback = '—'): string {
 }
 
 const statusFields = new Set(['active', 'is_active']);
-const flagFields = new Set(['track_stock', 'restock']);
+const flagFields = new Set(['track_stock', 'restock', 'is_sales_default']);
 const isOn = (value: unknown) => value === true || value === 1 || value === '1' || value === 'true';
 
 export function masterFieldDisplay(name: string, value: unknown): string {

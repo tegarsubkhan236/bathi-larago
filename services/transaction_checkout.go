@@ -16,7 +16,6 @@ type CheckoutInput struct {
 	BusinessID int64  `json:"business_id"`
 	Register   int64  `json:"register_id"`
 	Shift      int64  `json:"shift_id"`
-	Location   int64  `json:"location_id"`
 	Variant    int64  `json:"variant_id"`
 	Code       string `json:"code"`
 	Channel    string `json:"channel"`
@@ -83,9 +82,16 @@ func (s *transactionService) Checkout(ctx context.Context, user *models.User, in
 		}
 	}
 	sale := repositories.Checkout{Lines: lines, OptionIDs: optionIDs, Division: business.ID, Outlet: outlets[0], Register: input.Register, Shift: input.Shift,
-		Location: input.Location, Variant: input.Variant, User: user.ID, Code: code, Channel: input.Channel,
+		Variant: input.Variant, User: user.ID, Code: code, Channel: input.Channel,
 		Quantity: input.Quantity, Method: input.Method, Tendered: input.Tendered, Reference: ref}
 	err = s.store.PostCheckout(ctx, sale)
+	var short repositories.StockShortError
+	if errors.As(err, &short) {
+		return target.withMessage("checkoutError", "Penjualan ditolak: stok "+short.Item+" di "+short.Location+" tidak cukup. Tambah stok ke lokasi itu dulu."), nil
+	}
+	if errors.Is(err, repositories.ErrNoSalesLocation) {
+		return target.withMessage("checkoutError", "Outlet ini belum punya lokasi stok default penjualan. Atur di Data master > Lokasi stok."), nil
+	}
 	if errors.Is(err, repositories.ErrCheckoutUnavailable) || repositories.IsDuplicate(err) {
 		return target.withMessage("checkoutError", "Penjualan belum tersimpan. Periksa nomor, shift, harga aktif, stok, dan nominal pembayaran."), nil
 	}

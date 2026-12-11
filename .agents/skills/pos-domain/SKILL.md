@@ -38,6 +38,7 @@ Services authorize first (`workspace` → `can[...]`), then validate input shape
 - Every movement carries `outlet_id`; location and stock item must belong to that outlet (composite FKs). Set it on every new ledger insert.
 - Write the source document and its ledger rows in one `db.Transaction`. Lock `ms_stock_locations` rows with `FOR UPDATE` (ascending id when more than one) before reading balances, then check stock is sufficient.
 - Retail variants have one component with `qty_per_sale` 1; F&B menu items consume ingredients through `ms_variant_components`. A modifier option may consume one stock item (`ms_modifier_options.stock_item_id`, `qty_per_sale`); checkout sums recipe and modifier needs per stock item into one `SALE` row each (the ledger unique key forbids two). Modifier groups are managed only from the product page and the Tambah menu form (`PUT /master/ms_items/{id}/modifiers` syncs a variant's groups). Do not apply both direct and recipe consumption to the same sale.
+- Checkout never takes a location from the client: it sells from the outlet's `is_sales_default` location (one per outlet; saving a new default in master clears the old one) and rejects the sale with a named item when that location is short. No fallback location.
 - `QUARANTINE` locations never sell. Expired stock must leave through a supplier return, not a customer sale.
 
 ## Money and snapshots

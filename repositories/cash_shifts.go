@@ -14,12 +14,17 @@ type RegisterChoice struct {
 	Name     string `json:"name"`
 	OutletID int64  `db:"outlet_id" json:"outletId"`
 	ShiftID  *int64 `db:"shift_id" json:"shiftId"`
+	// SalesLocation is the outlet's default sales stock location, nil when none is set.
+	SalesLocation *string `db:"sales_location" json:"salesLocation"`
+	OpenedBy      *int64  `db:"opened_by" json:"-"`
+	Mine          bool    `db:"-" json:"mine"`
 }
 
 func (TransactionsDB) RegisterChoices(ctx context.Context, division int64, outlets []int64) ([]RegisterChoice, error) {
 	choices := []RegisterChoice{}
 	for _, outlet := range outlets {
-		rows, err := db.Select[RegisterChoice](ctx, `SELECT r.id, r.outlet_id, CONCAT(o.name,' / ',r.name) AS name,s.id AS shift_id
+		rows, err := db.Select[RegisterChoice](ctx, `SELECT r.id, r.outlet_id, CONCAT(o.name,' / ',r.name) AS name,s.id AS shift_id,s.opened_by_user_id AS opened_by,
+   (SELECT x.name FROM ms_stock_locations x WHERE x.outlet_id=r.outlet_id AND x.is_sales_default=1 AND x.active=1 LIMIT 1) AS sales_location
    FROM ms_cash_registers r JOIN ms_outlets o ON o.id=r.outlet_id
    LEFT JOIN tr_cashier_shifts s ON s.cash_register_id=r.id AND s.status='OPEN'
    WHERE r.division_id=? AND r.outlet_id=? AND r.active=1 ORDER BY r.name,r.id`, division, outlet)

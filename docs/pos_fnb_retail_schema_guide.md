@@ -48,7 +48,7 @@ Tabel `migrations` memakai nama bawaan framework.
 | `ms_variant_components` | Menghubungkan varian ke barang persediaan: `qty_per_sale`. Satu komponen untuk retail; beberapa komponen untuk resep F&B. Varian dan barang harus se-outlet | Outlet |
 | `ms_modifier_groups`, `ms_modifier_options` | Modifier per varian (`min_choices`, `max_choices`, `price_delta`). Opsi boleh memakai satu barang stok (`stock_item_id`, `qty_per_sale`). Dikelola dari halaman produk dan form Tambah menu, tidak ada menu Data master sendiri | Outlet (lewat varian) |
 | `ms_variant_prices` | Harga per outlet, kanal, jumlah minimum beli (`min_quantity`, bawaan 1) dan periode (`valid_from`, `valid_until`). Harga dasar memakai `min_quantity` 1; baris dengan jumlah lebih besar adalah harga bertingkat (grosir). Varian yang punya harga aktif untuk kanal itu bisa dijual | Divisi + outlet |
-| `ms_stock_locations` | Lokasi stok. `kind`: `STORAGE`, `RETAIL`, `KITCHEN`, `QUARANTINE`. Satu lokasi milik satu divisi dan satu outlet | Divisi + outlet |
+| `ms_stock_locations` | Lokasi stok. `kind`: `STORAGE`, `RETAIL`, `KITCHEN`, `QUARANTINE`. Satu lokasi milik satu divisi dan satu outlet. `is_sales_default`: lokasi tempat kasir menjual; paling banyak satu per outlet (indeks unik pada kolom virtual `sales_default_outlet_id`), tidak boleh `QUARANTINE` | Divisi + outlet |
 | `ms_cash_registers` | Mesin/kasir | Divisi + outlet |
 
 ### Transaksi (`tr_`)

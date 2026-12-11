@@ -1,4 +1,4 @@
-import type { Register, StockChoice, CheckoutProduct, CheckoutOption, Sale } from '../../types/transactions';
+import type { Register, CheckoutProduct, CheckoutOption, Sale } from '../../types/transactions';
 import CheckoutEntry from '../../components/transactions/CheckoutEntry';
 import DivisionLinks from '../../components/transactions/DivisionLinks';
 import SalesTable from '../../components/transactions/SalesTable';
@@ -11,10 +11,9 @@ type Props = {
     workspace: Workspace;
     sales: Sale[] | null;
     checkoutCode?: string;
-    checkoutRegisters?: (Register & { outletId: number })[];
+    checkoutRegisters?: Register[];
     checkoutProducts?: CheckoutProduct[];
     checkoutOptions?: CheckoutOption[];
-    checkoutLocations?: StockChoice[];
 };
 
 export default function Transactions({
@@ -24,7 +23,6 @@ export default function Transactions({
     checkoutRegisters,
     checkoutProducts = [],
     checkoutOptions = [],
-    checkoutLocations = [],
 }: Props) {
     const division = workspace.business?.id ?? 0;
     return (
@@ -38,6 +36,7 @@ export default function Transactions({
                 {workspace.business && checkoutRegisters && (
                     <CheckoutEntry
                         canManageShift={Boolean(workspace.can['shift.manage'])}
+                        canManageLocations={Boolean(workspace.can['stock.adjust'])}
                         key={workspace.business.id}
                         division={workspace.business.id}
                         retail={workspace.business.kind === 'retail'}
@@ -45,7 +44,6 @@ export default function Transactions({
                         code={checkoutCode}
                         products={checkoutProducts}
                         options={checkoutOptions}
-                        locations={checkoutLocations}
                     />
                 )}
                 <section aria-labelledby="penjualan-terbaru" className="space-y-3">
