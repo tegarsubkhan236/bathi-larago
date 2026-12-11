@@ -19,7 +19,7 @@ type Input struct {
 }
 
 func (f *Input) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Name, rule.Required, rule.Max(255)), rule.Field(&f.Email, rule.Required, rule.Email, rules.UniqueEmail), rule.Field(&f.BusinessID, rule.Required))
+	return validation.For(f, rule.Field(&f.Name, rule.Required.Message("Nama lengkap wajib diisi."), rule.Max(255).Message("Nama maksimal 255 karakter.")), rule.Field(&f.Email, rule.Required.Message("Email wajib diisi."), rule.Email.Message("Format email belum benar."), rules.UniqueEmail), rule.Field(&f.BusinessID, rule.Required))
 }
 
 func Store(r *web.Request) *web.Response {
@@ -36,5 +36,5 @@ func Store(r *web.Request) *web.Response {
 	if err := services.From(r).Access.CreateAdmin(r, f.Name, f.Email, f.BusinessID, f.RoleID); err != nil {
 		return respond.Error(r, err)
 	}
-	return web.RedirectRoute("dashboard")
+	return respond.Team(r, f.BusinessID, "Admin "+f.Name+" berhasil ditambahkan.")
 }

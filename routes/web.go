@@ -26,7 +26,6 @@ import (
 	"app/handlers/recipes"
 	"app/handlers/refunds"
 	"app/handlers/returns"
-	"app/handlers/rolepermissions"
 	"app/handlers/roles"
 	"app/handlers/sales"
 	"app/handlers/sessions"
@@ -36,6 +35,7 @@ import (
 	"app/handlers/transactions"
 	"app/handlers/transferreceipts"
 	"app/handlers/transfers"
+	"app/handlers/users"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -68,7 +68,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/admin-outlets", adminoutlets.Store)
 		route.Post("/outlets", outlets.Store)
 		route.Post("/staff", staff.Store)
+		route.Get("/users", users.Index).Name("users.index")
+		route.Put("/users/{user}", users.Update)
 		route.Get("/roles", roles.Index).Name("roles.index")
+		route.Get("/roles/create", roles.Create)
+		route.Get("/roles/{role}/edit", roles.Edit)
 		route.Get("/menus/create", menus.Create)
 		route.Post("/menus", menus.Store)
 		route.Get("/master/{table}", master.Index).Name("master.index")
@@ -82,7 +86,6 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/master/{table}/{id}", master.Destroy)
 		route.Post("/roles", roles.Store)
 		route.Put("/roles/{role}", roles.Update)
-		route.Post("/roles/{role}/permissions", rolepermissions.Update)
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"errors"
+	"fmt"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -15,6 +16,9 @@ func Show(r *web.Request) *web.Response {
 		BusinessID int64  `json:"business_id"`
 		Section    string `json:"section"`
 	}]()
+	if query.Section == "team" {
+		return web.Redirect(fmt.Sprintf("/users?business_id=%d", query.BusinessID))
+	}
 	props, err := services.From(r).Dashboard.View(r, models.CurrentUser(r), query.BusinessID)
 	switch {
 	case errors.Is(err, services.ErrForbidden):

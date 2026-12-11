@@ -18,6 +18,7 @@ type Services struct {
 	Access         Access
 	Authentication Authentication
 	Roles          Roles
+	Users          Users
 	Dashboard      Dashboard
 	Authorization  Authorization
 	Bootstrap      Bootstrap
@@ -32,6 +33,7 @@ func New(_ *config.Env, _ *laravel.App) Services {
 		Access:         NewAccess(repositories.AccessDB{}, authorization),
 		Authentication: NewAuthentication(repositories.AuthDB{}),
 		Roles:          NewRoles(repositories.RolesDB{}),
+		Users:          NewUsers(repositories.UsersDB{}, authorization),
 		Dashboard:      dashboard,
 		Authorization:  authorization,
 		Bootstrap:      NewBootstrap(repositories.BootstrapDB{}),

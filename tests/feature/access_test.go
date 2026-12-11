@@ -153,7 +153,7 @@ func TestRolePermissionChangesApplyOnNextRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client.ActingAs(&super).Post("/roles/"+strconv.FormatInt(role.ID, 10)+"/permissions", url.Values{"permission_id": {strconv.FormatInt(permission.ID, 10)}, "enabled": {"false"}}).AssertRedirect("/roles")
+	client.ActingAs(&super).Put("/roles/"+strconv.FormatInt(role.ID, 10), url.Values{"name": {role.Name}, "permission_ids[]": withoutPermission(t, client, role.ID, permission.ID)}).AssertRedirect("/roles")
 	allowed, err := services.From(client.Context()).Authorization.HasPermission(client.Context(), &admin, "outlet.create")
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ func TestRolePermissionChangesApplyOnNextRequest(t *testing.T) {
 		t.Fatal("permission revocation did not take effect")
 	}
 	client.ActingAs(&admin).Post("/outlets", outletForm).AssertNotFound()
-	client.ActingAs(&super).Post("/roles/"+strconv.FormatInt(role.ID, 10)+"/permissions", url.Values{"permission_id": {strconv.FormatInt(permission.ID, 10)}, "enabled": {"true"}}).AssertRedirect("/roles")
+	client.ActingAs(&super).Put("/roles/"+strconv.FormatInt(role.ID, 10), url.Values{"name": {role.Name}, "permission_ids[]": append(withoutPermission(t, client, role.ID, permission.ID), strconv.FormatInt(permission.ID, 10))}).AssertRedirect("/roles")
 	allowed, err = services.From(client.Context()).Authorization.HasPermission(client.Context(), &admin, "outlet.create")
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +171,7 @@ func TestRolePermissionChangesApplyOnNextRequest(t *testing.T) {
 		t.Fatal("permission grant did not take effect")
 	}
 	client.ActingAs(&admin).Post("/outlets", outletForm).AssertRedirect("/dashboard")
-	client.ActingAs(&super).Post("/roles/"+strconv.FormatInt(super.RoleID, 10)+"/permissions", url.Values{"permission_id": {strconv.FormatInt(permission.ID, 10)}, "enabled": {"false"}}).AssertForbidden()
+	client.ActingAs(&super).Put("/roles/"+strconv.FormatInt(super.RoleID, 10), url.Values{"name": {"Super"}}).AssertForbidden()
 }
 
 func TestAdminNeedsExplicitOutletAssignment(t *testing.T) {
@@ -196,26 +196,25 @@ func TestAdminNeedsExplicitOutletAssignment(t *testing.T) {
 	}
 	form := url.Values{"business_id": {strconv.FormatInt(business.ID, 10)}, "outlet_id": {strconv.FormatInt(outlet.ID, 10)}, "name": {"Cashier"}, "email": {"cashier@example.com"}, "role_id": {strconv.FormatInt(role.ID, 10)}}
 	client.ActingAs(&admin).Post("/staff", form).AssertNotFound()
-	client.ActingAs(&super).Post("/admin-outlets", url.Values{"email": {admin.Email}, "business_id": {strconv.FormatInt(business.ID, 10)}, "outlet_id": {strconv.FormatInt(outlet.ID, 10)}}).AssertRedirect("/dashboard")
-	client.ActingAs(&admin).Post("/staff", form).AssertRedirect("/dashboard")
+	client.ActingAs(&super).Post("/admin-outlets", url.Values{"email": {admin.Email}, "business_id": {strconv.FormatInt(business.ID, 10)}, "outlet_id": {strconv.FormatInt(outlet.ID, 10)}}).AssertRedirect("/users?business_id=" + strconv.FormatInt(business.ID, 10))
+	client.ActingAs(&admin).Post("/staff", form).AssertRedirect("/users?business_id=" + strconv.FormatInt(business.ID, 10))
 }
 
 func TestCustomRoleCanBeDisabledAndCannotEscalateStaff(t *testing.T) {
 	client := tests.New(t)
 	super := testUser(t, client, models.SuperAdmin, true)
-	client.ActingAs(&super).Post("/roles", url.Values{"name": {"Custom"}, "slug": {"custom"}}).AssertRedirect("/roles")
-	role, err := model.Query[models.Role]().Where("slug", "=", "custom").First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
 	permission, err := model.Query[models.Permission]().Where("slug", "=", "business.create").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	client.ActingAs(&super).Post("/roles/"+strconv.FormatInt(role.ID, 10)+"/permissions", url.Values{"permission_id": {strconv.FormatInt(permission.ID, 10)}, "enabled": {"true"}}).AssertRedirect("/roles")
+	client.ActingAs(&super).Post("/roles", url.Values{"name": {"Custom"}, "slug": {"custom"}, "permission_ids[]": {strconv.FormatInt(permission.ID, 10)}}).AssertRedirect("/roles")
+	role, err := model.Query[models.Role]().Where("slug", "=", "custom").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
 	staff := client.Create(factories.User.State(func(_ *factory.Faker, u *models.User) { u.RoleID = role.ID; u.IsAdmin = false; u.IsActive = true }))
 	client.ActingAs(&staff).Post("/businesses", url.Values{"name": {"Forbidden"}, "kind": {models.Retail}}).AssertForbidden()
-	client.ActingAs(&super).Put("/roles/"+strconv.FormatInt(role.ID, 10), url.Values{"name": {"Custom"}, "is_active": {"false"}}).AssertRedirect("/roles")
+	client.ActingAs(&super).Put("/roles/"+strconv.FormatInt(role.ID, 10), url.Values{"name": {"Custom"}, "is_active": {"false"}, "permission_ids[]": {strconv.FormatInt(permission.ID, 10)}}).AssertRedirect("/roles")
 	allowed, err := services.From(client.Context()).Authorization.HasPermission(client.Context(), &staff, "business.create")
 	if err != nil {
 		t.Fatal(err)
@@ -223,6 +222,19 @@ func TestCustomRoleCanBeDisabledAndCannotEscalateStaff(t *testing.T) {
 	if allowed {
 		t.Fatal("inactive role retained permission")
 	}
+}
+
+func withoutPermission(t *testing.T, client *laraveltest.Client, roleID, permissionID int64) []string {
+	t.Helper()
+	grants, err := model.Query[models.RolePermission]().Where("role_id", "=", roleID).Where("permission_id", "!=", permissionID).Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]string, 0, len(grants))
+	for _, grant := range grants {
+		ids = append(ids, strconv.FormatInt(grant.PermissionID, 10))
+	}
+	return ids
 }
 
 var otpCode = regexp.MustCompile(`[0-9]{6}`)

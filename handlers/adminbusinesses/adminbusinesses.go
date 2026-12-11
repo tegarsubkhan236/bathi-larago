@@ -16,7 +16,7 @@ type Input struct {
 }
 
 func (f *Input) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Email, rule.Required, rule.Email), rule.Field(&f.BusinessID, rule.Required))
+	return validation.For(f, rule.Field(&f.Email, rule.Required.Message("Email admin wajib diisi."), rule.Email.Message("Format email belum benar.")), rule.Field(&f.BusinessID, rule.Required))
 }
 
 func Store(r *web.Request) *web.Response {
@@ -33,5 +33,5 @@ func Store(r *web.Request) *web.Response {
 	if err := services.From(r).Access.AssignAdminBusiness(r, f.Email, f.BusinessID); err != nil {
 		return respond.Error(r, err)
 	}
-	return web.RedirectRoute("dashboard")
+	return respond.Team(r, f.BusinessID, "Admin berhasil ditugaskan ke divisi ini.")
 }

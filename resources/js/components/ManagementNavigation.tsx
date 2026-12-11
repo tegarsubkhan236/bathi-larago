@@ -1,4 +1,4 @@
-﻿import { Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import type { Workspace } from '../types/workspace';
 
 type ManagementSection = 'master' | 'businesses' | 'outlets' | 'team' | 'roles';
@@ -39,7 +39,11 @@ export default function ManagementNavigation({
                     <Link
                         key={entry.id}
                         href={
-                            entry.id === 'roles' ? '/roles' : `/dashboard?section=${entry.id}&business_id=${businessId}`
+                            entry.id === 'roles'
+                                ? '/roles'
+                                : entry.id === 'team'
+                                  ? `/users?business_id=${businessId}`
+                                  : `/dashboard?section=${entry.id}&business_id=${businessId}`
                         }
                         aria-current={entry.id === active ? 'page' : undefined}
                         className={`rounded-lg px-3 py-2 text-sm ${entry.id === active ? 'bg-work-accent font-semibold text-work-night' : 'bg-work-mist text-work-forest hover:bg-work-line'}`}
