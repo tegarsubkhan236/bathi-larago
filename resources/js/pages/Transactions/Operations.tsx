@@ -14,7 +14,8 @@ import TransferEntry from '../../components/transactions/TransferEntry';
 import Procurement from '../../components/transactions/Procurement';
 import StockCount from '../../components/transactions/StockCount';
 import CashEntry from '../../components/transactions/CashEntry';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
+import { outletFromUrl } from '../../lib/workspaceScope';
 import WorkspaceLayout from '../../layouts/WorkspaceLayout';
 import type { Workspace } from '../../types/workspace';
 import StockReportFilters, { type StockFilters } from '../../components/transactions/StockReportFilters';
@@ -59,14 +60,16 @@ export default function Operations({
     stockFilters,
 }: Props) {
     const division = workspace.business?.id ?? 0;
+    const pageUrl = usePage().url;
+    const outletId = stockFilters?.outletId ?? outletFromUrl(pageUrl);
     const url = (businessId: number, nextPage?: number) => {
         const params = new URLSearchParams({
             business_id: String(businessId),
             module,
         });
+        if (outletId) params.set('outlet_id', String(outletId));
         if (nextPage !== undefined) {
             params.set('page', String(nextPage));
-            if (stockFilters?.outletId) params.set('outlet_id', String(stockFilters.outletId));
             if (stockFilters?.locationId) params.set('location_id', String(stockFilters.locationId));
             if (stockFilters?.group) params.set('group', stockFilters.group);
         }
@@ -101,26 +104,12 @@ export default function Operations({
         },
     }[module];
     return (
-        <WorkspaceLayout workspace={workspace} active="transactions" title={title}>
+        <WorkspaceLayout workspace={workspace} title={title}>
             <div className="mx-auto max-w-6xl space-y-5">
                 <header>
                     <h1 className="font-[Georgia,serif] text-4xl tracking-tight">{title}</h1>
                     {workspace.business && <p className="mt-2 text-sm text-work-muted">{workspace.business.name}</p>}
                 </header>
-                {!!workspace.businesses?.length && (
-                    <nav aria-label="Divisi transaksi" className="flex flex-wrap gap-2">
-                        {workspace.businesses.map((business) => (
-                            <Link
-                                key={business.id}
-                                href={url(business.id)}
-                                aria-current={division === business.id ? 'page' : undefined}
-                                className={`rounded-lg border border-work-line px-4 py-2 text-sm font-semibold ${division === business.id ? 'bg-work-accent' : 'bg-work-paper'}`}
-                            >
-                                {business.name}
-                            </Link>
-                        ))}
-                    </nav>
-                )}
                 {division > 0 && related && workspace.can[related.permission] && (
                     <Link
                         href={`/transactions?business_id=${division}${related.module ? `&module=${related.module}` : ''}`}

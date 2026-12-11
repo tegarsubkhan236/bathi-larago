@@ -14,8 +14,6 @@ export const masterGroups: Record<MasterGroup, string[]> = {
     'Master Retail': shared,
 };
 
-export const outletMasterTables = shared;
-
 export const masterEditPermission: Record<string, string> = {
     ms_suppliers: 'supplier.manage',
     ms_categories: 'catalog.manage',
@@ -42,12 +40,8 @@ export function masterGroupOf(kind: BusinessKind): MasterGroup {
     return kind === 'retail' ? 'Master Retail' : 'Master F&B';
 }
 
-export function masterLanding(can: Record<string, boolean>, role: string) {
-    const superAdmin = role === 'super_admin';
-    const checks: [string, string][] = [
-        ['stock.adjust', 'ms_stock_locations'],
-        ['cash_register.manage', 'ms_cash_registers'],
-    ];
-    if (superAdmin || can['catalog.manage'] || can['catalog.view']) return 'ms_items';
-    return checks.find(([permission]) => can[permission])?.[1] ?? null;
+export function canOpenMaster(table: string, can: Record<string, boolean>, role: string, outletScoped: boolean) {
+    const permission = masterEditPermission[table];
+    if (role === 'super_admin' || can[permission]) return true;
+    return outletScoped && permission === 'catalog.manage' && Boolean(can['catalog.view']);
 }

@@ -13,6 +13,7 @@ const (
 
 type SaleQuery struct {
 	BusinessID int64 `json:"business_id"`
+	OutletID   int64 `json:"outlet_id"`
 	Page       int64 `json:"page"`
 }
 
@@ -24,8 +25,12 @@ func (s *transactionService) Sales(ctx context.Context, user *models.User, query
 	if err != nil {
 		return nil, err
 	}
+	outletIDs, err := scopeOutlets(workspaceOutletIDs(workspace), query.OutletID)
+	if err != nil {
+		return nil, err
+	}
 	page := max(query.Page, 1)
-	sales, err := s.store.Sales(ctx, business.ID, workspaceOutletIDs(workspace), salesPerPage+1, (page-1)*salesPerPage)
+	sales, err := s.store.Sales(ctx, business.ID, outletIDs, salesPerPage+1, (page-1)*salesPerPage)
 	if err != nil {
 		return nil, err
 	}

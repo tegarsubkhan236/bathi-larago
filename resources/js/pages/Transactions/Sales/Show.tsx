@@ -15,7 +15,7 @@ type Props = {
 export default function SaleShow({ workspace, sale, lines, payments }: Props) {
     const title = sale.invoice ?? sale.code;
     return (
-        <WorkspaceLayout workspace={workspace} active="transactions" title={title}>
+        <WorkspaceLayout workspace={workspace} title={title}>
             <div className="mx-auto max-w-4xl space-y-6">
                 <BackLink href={salesUrl(workspace.business?.id ?? 0)}>Kembali ke riwayat penjualan</BackLink>
                 <header>

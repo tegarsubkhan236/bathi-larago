@@ -1,5 +1,4 @@
 import { Link } from '@inertiajs/react';
-import ManagementNavigation from '../../components/ManagementNavigation';
 import MenuForm from '../../components/master/MenuForm';
 import ValidationErrors from '../../components/ValidationErrors';
 import WorkspaceLayout from '../../layouts/WorkspaceLayout';
@@ -18,8 +17,7 @@ export default function MenusCreate({ businessId, outletId, categories, stockIte
     const outlets = workspace.navigationOutlets.filter((outlet) => outlet.businessId === businessId);
     const context = `business_id=${businessId}&kind=food_beverage${outletId ? `&outlet_id=${outletId}` : ''}`;
     return (
-        <WorkspaceLayout workspace={workspace} active="master" title="Tambah menu" outletId={outletId}>
-            {outletId === 0 && <ManagementNavigation can={workspace.can} businessId={businessId} active="master" />}
+        <WorkspaceLayout workspace={workspace} title="Tambah menu">
             <div className="mx-auto max-w-5xl space-y-6">
                 <header>
                     <Link

@@ -2,9 +2,33 @@ package services
 
 import (
 	"context"
+	"slices"
 
 	"app/models"
 )
+
+// scopeOutlets narrows the workspace outlets to the outlet picked in the sidebar.
+func scopeOutlets(outletIDs []int64, outletID int64) ([]int64, error) {
+	switch {
+	case outletID == 0:
+		return outletIDs, nil
+	case outletID < 0:
+		return nil, ErrBadInput
+	case !slices.Contains(outletIDs, outletID):
+		return nil, ErrNotFound
+	}
+	return []int64{outletID}, nil
+}
+
+func scopedOutlets(workspace map[string]any, outletIDs []int64) []models.Outlet {
+	outlets, _ := workspace["outlets"].([]models.Outlet)
+	if outlet, ok := workspace["outlet"].(models.Outlet); ok {
+		outlets = []models.Outlet{outlet}
+	}
+	return slices.DeleteFunc(slices.Clone(outlets), func(outlet models.Outlet) bool {
+		return !slices.Contains(outletIDs, outlet.ID)
+	})
+}
 
 func workspaceOutletIDs(workspace map[string]any) []int64 {
 	var ids []int64
