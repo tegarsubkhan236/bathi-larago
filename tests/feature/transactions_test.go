@@ -637,3 +637,28 @@ func TestCheckoutUsesTheTierPriceForTheLineQuantity(t *testing.T) {
 		t.Fatalf("three cups price = %s, want tier 15000.00", got)
 	}
 }
+
+func TestTransactionsFollowTheHeaderOutletFilter(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("fixture-accounts")
+	client.Seed("fixture-pos")
+	super := testUser(t, client, models.SuperAdmin, true)
+	ctx := client.Context()
+	sale, err := db.SelectOne[struct{ DivisionID, OutletID int64 }](ctx, "SELECT division_id, outlet_id FROM tr_sales_orders WHERE order_code='DEMO-FNB-001'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	elsewhere, err := db.SelectOne[int64](ctx, "SELECT outlet_id FROM tr_sales_orders WHERE order_code='DEMO-VAPE-001'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.ActingAs(&super).Get(fmt.Sprintf("/transactions/sales?business_id=%d&outlet_id=%d", sale.DivisionID, sale.OutletID)).
+		AssertInertia("Transactions/Sales/Index").
+		AssertProp("sales.0.code", "DEMO-FNB-001")
+	client.ActingAs(&super).Get(fmt.Sprintf("/transactions/sales?business_id=%d&outlet_id=%d", sale.DivisionID, elsewhere)).AssertNotFound()
+	client.ActingAs(&super).Get(fmt.Sprintf("/transactions?business_id=%d&module=payments&outlet_id=%d", sale.DivisionID, sale.OutletID)).
+		AssertInertia("Transactions/Operations").
+		AssertProp("rows.0.cells.3", "CASH")
+	client.ActingAs(&super).Get(fmt.Sprintf("/transactions?business_id=%d&module=payments&outlet_id=%d", sale.DivisionID, elsewhere)).AssertNotFound()
+	client.ActingAs(&super).Get(fmt.Sprintf("/transactions?business_id=%d&outlet_id=%d", sale.DivisionID, elsewhere)).AssertNotFound()
+}

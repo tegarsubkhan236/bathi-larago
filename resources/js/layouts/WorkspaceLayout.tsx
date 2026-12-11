@@ -1,33 +1,22 @@
-import DataMasterNavigation from '../components/DataMasterNavigation';
-import OperationsNavigation from '../components/OperationsNavigation';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import Brand from '../components/Brand';
-import NavIcon from '../components/NavIcon';
+import ScopePicker from '../components/ScopePicker';
+import WorkspaceNavigation from '../components/WorkspaceNavigation';
 
 import type { Workspace } from '../types/workspace';
 
-const linkClass =
-    'flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-work-accent lg:mb-1';
-
 export default function WorkspaceLayout({
     workspace,
-    active,
     title,
-    outletId,
     children,
-    overview = false,
 }: {
     workspace: Workspace;
-    active?: 'roles' | 'master' | 'transactions';
-    overview?: boolean;
     title: string;
-    outletId?: number;
     children: ReactNode;
 }) {
     const logout = useForm({});
     const [menuOpen, setMenuOpen] = useState(false);
-    const businessId = workspace.business?.id ?? workspace.businesses?.[0]?.id ?? 0;
     return (
         <div className="min-h-screen bg-work-canvas text-work-ink lg:grid lg:grid-cols-[250px_minmax(0,1fr)]">
             <Head title={title} />
@@ -56,25 +45,9 @@ export default function WorkspaceLayout({
                     onClick={(event) => {
                         if (event.target instanceof Element && event.target.closest('a[href]')) setMenuOpen(false);
                     }}
-                    className={`${menuOpen ? 'flex' : 'hidden'} max-h-[65dvh] flex-col gap-1 overflow-y-auto px-3 pb-4 lg:block lg:max-h-none lg:min-h-0 lg:flex-1 lg:pt-5`}
+                    className={`${menuOpen ? 'flex' : 'hidden'} max-h-[65dvh] flex-col gap-1 overflow-y-auto px-3 pb-4 lg:flex lg:max-h-none lg:min-h-0 lg:flex-1 lg:pt-2`}
                 >
-                    <p className="hidden px-3 pb-3 text-[10px] font-semibold tracking-[0.24em] text-work-sage uppercase lg:block">
-                        Workspace
-                    </p>
-                    <Link
-                        href={businessId ? `/dashboard?business_id=${businessId}` : '/dashboard'}
-                        aria-current={overview ? 'page' : undefined}
-                        className={`${linkClass} ${overview ? 'bg-work-accent text-work-night' : 'text-work-light-sage hover:text-white'}`}
-                    >
-                        <NavIcon name="grid" />
-                        Ringkasan
-                    </Link>
-                    <OperationsNavigation businessId={businessId} can={workspace.can} />
-                    <DataMasterNavigation
-                        workspace={workspace}
-                        managementActive={active === 'roles' || (active === 'master' && !outletId)}
-                        outletId={outletId}
-                    />
+                    <WorkspaceNavigation workspace={workspace} />
                 </nav>
                 <div className="hidden border-t border-white/10 p-4 lg:block">
                     <div className="flex items-center gap-3 rounded-xl bg-white/5 p-3">
@@ -92,17 +65,9 @@ export default function WorkspaceLayout({
             </aside>
             <div className="min-w-0">
                 <header className="flex min-h-16 items-center justify-between gap-4 border-b border-work-line bg-work-paper px-5 sm:px-8 lg:px-10">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-xs font-medium text-work-muted sm:text-sm">
-                        <span className="hidden sm:inline">Workspace</span>
-                        <span aria-hidden="true" className="hidden text-work-sage sm:inline">
-                            /
-                        </span>
-                        <span className="truncate font-semibold text-work-ink">{title}</span>
-                        {workspace.business && (
-                            <span className="max-w-full wrap-anywhere rounded-lg bg-work-mist px-2.5 py-1 text-xs text-work-forest">
-                                {workspace.business.name}
-                            </span>
-                        )}
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2 py-3">
+                        <span className="truncate text-sm font-semibold text-work-ink">{title}</span>
+                        <ScopePicker workspace={workspace} />
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
                         <span className="hidden text-right sm:block">

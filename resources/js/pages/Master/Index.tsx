@@ -8,17 +8,8 @@ import { masterCellValue, masterFieldLabel as label, masterFieldValue } from '..
 import { Form, Link, usePage } from '@inertiajs/react';
 import WorkspaceLayout from '../../layouts/WorkspaceLayout';
 import type { Workspace } from '../../types/workspace';
-import {
-    masterGroupOf,
-    masterGroups,
-    masterEditPermission,
-    masterLabel,
-    outletMasterTables,
-    type BusinessKind,
-} from '../../lib/masterGroups';
+import { masterGroupOf, masterEditPermission, type BusinessKind } from '../../lib/masterGroups';
 import ProductDetail from '../../components/master/ProductDetail';
-import MasterMappingNavigation from '../../components/master/MasterMappingNavigation';
-import ManagementNavigation from '../../components/ManagementNavigation';
 
 import type { Column, RecordRow, DetailSection, RecipeData, MasterCategory, ModifierGroup } from '../../types/master';
 type Props = {
@@ -62,12 +53,10 @@ export default function MasterIndex({
     search = '',
     page = 1,
     total = 0,
-    available,
     workspace,
 }: Props) {
     const { flash } = usePage();
     const group = masterGroupOf(kind);
-    const tables = (outletId > 0 ? outletMasterTables : masterGroups[group]).filter((name) => available.includes(name));
     const base = `/master/${table}`;
     const divisionContext = query(businessId, kind);
     const context = outletId ? `${divisionContext}&outlet_id=${outletId}` : divisionContext;
@@ -97,19 +86,8 @@ export default function MasterIndex({
             (!outlet || column.name !== 'outlet_id'),
     );
     return (
-        <WorkspaceLayout workspace={workspace} active="master" title={pageTitle} outletId={outletId}>
-            {divisionCatalog && (
-                <>
-                    <ManagementNavigation can={workspace.can} businessId={businessId} active="master" />
-                    <MasterMappingNavigation
-                        businesses={workspace.businesses ?? (workspace.business ? [workspace.business] : [])}
-                        can={workspace.can}
-                        role={workspace.role}
-                        selected={{ businessId, table }}
-                    />
-                </>
-            )}
-            <div id={divisionCatalog ? 'data-master-divisi' : undefined} className="mx-auto max-w-7xl space-y-6">
+        <WorkspaceLayout workspace={workspace} title={pageTitle}>
+            <div className="mx-auto max-w-7xl space-y-6">
                 {divisionProduct && mode !== 'index' && (
                     <nav aria-label="Lokasi halaman" className="flex flex-wrap items-center gap-2 text-sm">
                         <Link
@@ -165,23 +143,6 @@ export default function MasterIndex({
                         )}
                     </div>
                 </header>
-                {!divisionCatalog && (
-                    <nav
-                        aria-label={`Data master ${scopeName}`}
-                        className="flex flex-wrap gap-2 rounded-xl border border-work-line bg-work-paper p-4"
-                    >
-                        {tables.map((name) => (
-                            <Link
-                                key={name}
-                                href={`/master/${name}?${context}`}
-                                aria-current={name === table ? 'page' : undefined}
-                                className={`rounded-lg px-3 py-2 text-sm ${name === table ? 'bg-work-accent font-semibold text-work-night' : 'bg-work-mist text-work-forest hover:bg-work-line'}`}
-                            >
-                                {masterLabel(name)}
-                            </Link>
-                        ))}
-                    </nav>
-                )}
                 {mode !== 'index' && !divisionProduct && (
                     <BackLink href={`${productChild ? '/master/ms_items' : base}?${context}`}>
                         {productChild ? 'Kembali ke produk' : undefined}

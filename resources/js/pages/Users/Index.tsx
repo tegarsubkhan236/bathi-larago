@@ -1,13 +1,13 @@
-import { Link } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import FlashMessage from '../../components/FlashMessage';
-import ManagementNavigation from '../../components/ManagementNavigation';
 import ValidationErrors from '../../components/ValidationErrors';
 import AssignAdminDialog from '../../components/users/AssignAdminDialog';
 import UserFormDialog from '../../components/users/UserFormDialog';
 import UserTable from '../../components/users/UserTable';
 import { primaryButtonClass, secondaryButtonClass, fieldClass } from '../../lib/dashboardStyles';
 import WorkspaceLayout from '../../layouts/WorkspaceLayout';
+import { outletFromUrl } from '../../lib/workspaceScope';
 import type { Choice, UserEntry } from '../../types/users';
 import type { Workspace } from '../../types/workspace';
 
@@ -23,7 +23,8 @@ type Dialog = { mode: 'create' } | { mode: 'edit'; user: UserEntry } | { mode: '
 
 export default function UsersIndex({ workspace, users, outlets, adminRoles, staffRoles }: Props) {
     const { can, business } = workspace;
-    const businesses = workspace.businesses ?? [];
+    const outletId = outletFromUrl(usePage().url);
+    const outletName = outlets.find((outlet) => outlet.id === outletId)?.name;
     const [dialog, setDialog] = useState<Dialog>(null);
     const [search, setSearch] = useState('');
     const allowedKinds = [
@@ -35,50 +36,38 @@ export default function UsersIndex({ workspace, users, outlets, adminRoles, staf
     );
     const visible = useMemo(() => {
         const term = search.trim().toLowerCase();
-        if (!term) return users;
-        return users.filter((user) =>
+        const scoped = outletName
+            ? users.filter((user) => (user.is_admin ? user.outlets.includes(outletName) : user.outlet_id === outletId))
+            : users;
+        if (!term) return scoped;
+        return scoped.filter((user) =>
             [user.name, user.email, user.role_id_label, user.outlet_id_label, ...user.outlets].some((value) =>
                 value.toLowerCase().includes(term),
             ),
         );
-    }, [users, search]);
+    }, [users, search, outletId, outletName]);
     const canEdit = (user: UserEntry) =>
         !user.is_self && (user.is_admin ? Boolean(can['admin.create']) : Boolean(can['staff.create']));
     const close = () => setDialog(null);
 
     return (
-        <WorkspaceLayout workspace={workspace} active="master" title="Pengguna">
+        <WorkspaceLayout workspace={workspace} title="Pengguna">
             <div className="flex flex-wrap items-end justify-between gap-5">
                 <div>
                     <p className="mb-2 text-[11px] font-bold tracking-[0.23em] text-work-forest uppercase">
-                        Data master / Master
+                        Data master / Organisasi
                     </p>
                     <h1 className="font-[Georgia,serif] text-4xl leading-tight tracking-[-0.045em] text-work-ink sm:text-5xl">
                         Pengguna
                     </h1>
                     <p className="mt-2 text-sm text-work-muted">
                         {business
-                            ? `Kelola akun, peran, dan outlet anggota ${business.name}.`
-                            : 'Pilih unit divisi untuk melihat penggunanya.'}
+                            ? `Kelola akun, peran, dan outlet anggota ${outletName ?? business.name}.`
+                            : 'Pilih divisi di bagian atas untuk melihat penggunanya.'}
                     </p>
                 </div>
-                {businesses.length > 0 && (
-                    <div className="flex max-w-full items-center gap-2 overflow-x-auto rounded-xl border border-work-line bg-work-paper p-1.5">
-                        {businesses.map((item) => (
-                            <Link
-                                key={item.id}
-                                href={`/users?business_id=${item.id}`}
-                                aria-current={business?.id === item.id ? 'page' : undefined}
-                                className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-work-forest ${business?.id === item.id ? 'bg-work-night-soft text-white' : 'text-work-forest hover:bg-work-mist'}`}
-                            >
-                                {item.name}
-                            </Link>
-                        ))}
-                    </div>
-                )}
             </div>
 
-            <ManagementNavigation can={can} businessId={business?.id ?? businesses[0]?.id ?? 0} active="team" />
             <FlashMessage />
             {!dialog && <ValidationErrors dashboard />}
 
@@ -90,7 +79,7 @@ export default function UsersIndex({ workspace, users, outlets, adminRoles, staf
                                 Daftar pengguna
                             </h2>
                             <span className="rounded-full border border-work-line bg-work-mist px-3 py-1 text-xs font-semibold text-work-forest">
-                                {users.length} terdaftar
+                                {visible.length} terdaftar
                             </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -126,7 +115,7 @@ export default function UsersIndex({ workspace, users, outlets, adminRoles, staf
                 </section>
             ) : (
                 <p className="rounded-2xl border border-dashed border-work-line bg-work-paper px-6 py-10 text-sm text-work-muted">
-                    Pilih unit divisi di atas untuk mengelola penggunanya.
+                    Pilih divisi di bagian atas halaman untuk mengelola penggunanya.
                 </p>
             )}
 

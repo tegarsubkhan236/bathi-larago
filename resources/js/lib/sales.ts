@@ -27,8 +27,8 @@ export const paymentMethods: Record<string, string> = {
     TRANSFER: 'Transfer',
 };
 
-export const salesUrl = (businessId: number, page?: number) =>
-    `/transactions/sales?business_id=${businessId}${page && page > 1 ? `&page=${page}` : ''}`;
+export const salesUrl = (businessId: number, page?: number, outletId?: number) =>
+    `/transactions/sales?business_id=${businessId}${page && page > 1 ? `&page=${page}` : ''}${outletId ? `&outlet_id=${outletId}` : ''}`;
 export const saleUrl = (businessId: number, saleId: number) =>
     `/transactions/sales/${saleId}?business_id=${businessId}`;
 

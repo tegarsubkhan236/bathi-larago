@@ -66,6 +66,10 @@ func (s *transactionService) Index(ctx context.Context, user *models.User, query
 		}
 		return s.stockReport(ctx, workspace, business.ID, outletIDs, query, page)
 	}
+	outletIDs, err = scopeOutlets(outletIDs, query.OutletID)
+	if err != nil {
+		return nil, err
+	}
 	if query.Module != "" {
 		view, ok := s.store.Operation(query.Module)
 		if !ok {
@@ -107,10 +111,7 @@ func (s *transactionService) Index(ctx context.Context, user *models.User, query
 				return nil, err
 			}
 			props["suppliers"], props["stockItems"] = suppliers, items
-			props["purchaseOutlets"] = workspace["outlets"]
-			if outlet, ok := workspace["outlet"].(models.Outlet); ok {
-				props["purchaseOutlets"] = []models.Outlet{outlet}
-			}
+			props["purchaseOutlets"] = scopedOutlets(workspace, outletIDs)
 		}
 		if query.Module == "receipts" {
 			locations, _, err := s.store.StockChoices(ctx, business.ID, outletIDs)

@@ -1,12 +1,12 @@
 ﻿import MasterMappingNavigation from '../components/master/MasterMappingNavigation';
-import ManagementNavigation from '../components/ManagementNavigation';
 import type { NavigationOutlet } from '../types/workspace';
 import ValidationErrors from '../components/ValidationErrors';
 import OutletDirectory from '../components/dashboard/OutletDirectory';
 import BusinessDirectory from '../components/dashboard/BusinessDirectory';
 import Overview from '../components/dashboard/Overview';
-import { Link } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import WorkspaceLayout from '../layouts/WorkspaceLayout';
+import { outletFromUrl } from '../lib/workspaceScope';
 
 import type { Business, Outlet } from '../types/dashboard';
 type Props = {
@@ -41,6 +41,10 @@ export default function Dashboard({
         : 'overview';
     const visibleBusinesses = isAdmin ? businesses : business ? [business] : [];
     const visibleOutlets = isAdmin ? outlets : outlet ? [outlet] : [];
+    const selectedOutlet = outletFromUrl(usePage().url);
+    const listedOutlets = selectedOutlet
+        ? visibleOutlets.filter((entry) => entry.id === selectedOutlet)
+        : visibleOutlets;
     const roleLabel = role.replaceAll('_', ' ');
     const firstName = user.name.trim().split(/\s+/)[0] || user.name;
     return (
@@ -53,8 +57,6 @@ export default function Dashboard({
                 can,
                 navigationOutlets,
             }}
-            active={section === 'overview' ? undefined : 'master'}
-            overview={section === 'overview'}
             title={sectionTitle(section)}
         >
             <ValidationErrors dashboard />
@@ -62,43 +64,21 @@ export default function Dashboard({
             <div className="flex flex-wrap items-end justify-between gap-5">
                 <div>
                     <p className="mb-2 text-[11px] font-bold tracking-[0.23em] text-work-forest uppercase">
-                        {section === 'overview' ? 'Bathi / Ringkasan' : 'Data master / Master'}
+                        {section === 'overview' ? 'Bathi / Ringkasan' : 'Data master / Organisasi'}
                     </p>
                     <h1 className="font-[Georgia,serif] text-4xl leading-tight tracking-[-0.045em] text-work-ink sm:text-5xl">
                         {section === 'overview' ? `Selamat datang, ${firstName}.` : sectionTitle(section)}
                     </h1>
                     <p className="mt-2 text-sm text-work-muted">{sectionDescription(section, business?.name)}</p>
                 </div>
-                {isAdmin && section !== 'master' && section !== 'businesses' && visibleBusinesses.length > 0 && (
-                    <div className="flex max-w-full items-center gap-2 overflow-x-auto rounded-xl border border-work-line bg-work-paper p-1.5">
-                        {visibleBusinesses.map((item) => (
-                            <Link
-                                key={item.id}
-                                href={`/dashboard?business_id=${item.id}&section=${section}`}
-                                aria-current={business?.id === item.id ? 'page' : undefined}
-                                className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-work-forest ${business?.id === item.id ? 'bg-work-night-soft text-white' : 'text-work-forest hover:bg-work-mist'}`}
-                            >
-                                {item.name}
-                            </Link>
-                        ))}
-                    </div>
-                )}
             </div>
-
-            {section !== 'overview' && (
-                <ManagementNavigation
-                    can={can}
-                    businessId={business?.id ?? visibleBusinesses[0]?.id ?? 0}
-                    active={section}
-                />
-            )}
 
             {section === 'overview' && (
                 <Overview
                     business={business}
                     outlet={outlet}
                     visibleBusinesses={visibleBusinesses}
-                    visibleOutlets={visibleOutlets}
+                    visibleOutlets={listedOutlets}
                     roleLabel={roleLabel}
                     isAdmin={isAdmin}
                 />
@@ -111,7 +91,7 @@ export default function Dashboard({
                 <OutletDirectory
                     business={business}
                     visibleBusinesses={visibleBusinesses}
-                    visibleOutlets={visibleOutlets}
+                    visibleOutlets={listedOutlets}
                     can={can}
                 />
             )}
